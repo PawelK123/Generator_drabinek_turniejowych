@@ -1,0 +1,100 @@
+import pytest
+
+from app.tournament_engine.systems.knockout import (
+    bracket_seed_order,
+    bracket_size,
+    build_knockout,
+    next_slot,
+)
+
+
+def test_bracket_size():
+    assert [bracket_size(n) for n in (2, 3, 4, 5, 8, 9, 16, 17)] == [2, 4, 4, 8, 8, 16, 16, 32]
+
+
+def test_seed_order():
+    assert bracket_seed_order(2) == [1, 2]
+    assert bracket_seed_order(4) == [1, 4, 2, 3]
+    assert bracket_seed_order(8) == [1, 8, 4, 5, 2, 7, 3, 6]
+    order16 = bracket_seed_order(16)
+    assert sorted(order16) == list(range(1, 17))
+    assert all(order16[i] + order16[i + 1] == 17 for i in range(0, 16, 2))
+
+
+def test_next_slot():
+    assert next_slot(1, 0) == (2, 0, 0)
+    assert next_slot(1, 1) == (2, 0, 1)
+    assert next_slot(2, 3) == (3, 1, 1)
+
+
+def test_too_few_players():
+    with pytest.raises(ValueError):
+        build_knockout([1])
+
+
+def test_two_players():
+    specs = build_knockout([10, 20])
+    assert len(specs) == 1
+    assert (specs[0].round, specs[0].position) == (1, 0)
+    assert (specs[0].player1_id, specs[0].player2_id, specs[0].is_bye) == (10, 20, False)
+
+
+def test_three_players_one_bye():
+    # seedy 1, 2, 3 -> gracze 101, 102, 103
+    specs = {(s.round, s.position): s for s in build_knockout([101, 102, 103])}
+    assert len(specs) == 3
+    assert specs[(1, 0)].is_bye and specs[(1, 0)].player1_id == 101 and specs[(1, 0)].player2_id is None
+    assert (specs[(1, 1)].player1_id, specs[(1, 1)].player2_id) == (102, 103)
+    assert specs[(2, 0)].player1_id == 101 and specs[(2, 0)].player2_id is None
+
+
+def test_five_players_byes_and_early_meeting():
+    specs = {(s.round, s.position): s for s in build_knockout([1, 2, 3, 4, 5])}
+    assert len(specs) == 7
+    assert sum(s.is_bye for s in specs.values()) == 3
+    assert (specs[(1, 1)].player1_id, specs[(1, 1)].player2_id) == (4, 5)
+    # rozstawieni 2 i 3 mieli wolny los, więc spotykają się od razu w drugiej rundzie
+    assert (specs[(2, 1)].player1_id, specs[(2, 1)].player2_id) == (2, 3)
+    assert specs[(2, 0)].player1_id == 1 and specs[(2, 0)].player2_id is None
+
+
+@pytest.mark.parametrize("n", range(2, 41))
+def test_structure_for_many_sizes(n):
+    ids = list(range(1, n + 1))
+    specs = build_knockout(ids)
+    size = bracket_size(n)
+
+    assert len(specs) == size - 1
+    assert sum(s.is_bye for s in specs) == size - n
+
+    # każdy zawodnik jest w pierwszej rundzie dokładnie raz
+    first = [s for s in specs if s.round == 1]
+    seen = [s.player1_id for s in first] + [s.player2_id for s in first if s.player2_id is not None]
+    assert sorted(seen) == ids
+
+    # wolne losy tylko w pierwszej rundzie, zawsze z jednym zawodnikiem
+    for s in specs:
+        if s.is_bye:
+            assert s.round == 1 and s.player1_id is not None and s.player2_id is None
+        elif s.round == 1:
+            assert s.player1_id is not None and s.player2_id is not None
+
+    # zawodnik nie występuje dwa razy w tej samej rundzie
+    for r in {s.round for s in specs}:
+        in_round = [p for s in specs if s.round == r for p in (s.player1_id, s.player2_id) if p is not None]
+        assert len(in_round) == len(set(in_round))
+
+    # zawodnik z wolnym losem jest już wpisany do drugiej rundy
+    by_pos = {(s.round, s.position): s for s in specs}
+    for s in first:
+        if s.is_bye and size > 2:
+            nr, np_, slot = next_slot(s.round, s.position)
+            target = by_pos[(nr, np_)]
+            assert (target.player1_id if slot == 0 else target.player2_id) == s.player1_id
+
+    # dwóch najwyżej rozstawionych może się spotkać dopiero w finale
+    if n >= 4:
+        pos_of = {s.player1_id: s.position for s in first}
+        pos_of.update({s.player2_id: s.position for s in first if s.player2_id is not None})
+        half = size // 4  # połowa drabinki w pierwszej rundzie (liczona w pozycjach meczów)
+        assert pos_of[1] // half != pos_of[2] // half

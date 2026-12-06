@@ -1,0 +1,593 @@
+/* Fundament wyglądu (zasady ze skilla apple-design):
+   ciemny motyw, jeden kolor akcentu, płaskie kafelki zamiast cieni i obramowań,
+   czcionka systemowa z ciasnym trackingiem w dużych nagłówkach. */
+
+:root {
+  color-scheme: dark;
+
+  /* kolory: czerń, odcienie szarości i JEDEN akcent (limonkowy) */
+  --bg: #000000;
+  --surface: #1c1c1e; /* płaski kafelek na czarnym tle */
+  --text: #f5f5f7;
+  --text-muted: #a1a1a6;
+  --accent: #c8f031;
+  --on-accent: #000000; /* tekst na przycisku w kolorze akcentu */
+
+  --radius-tile: 28px;
+  --radius-pill: 999px;
+
+  --font-display: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+
+  font: 100%/1.5 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* Mantine ma własne tło strony; wymuszamy nasze czarne */
+:root {
+  --mantine-color-body: var(--bg);
+}
+
+/* typografia: duże nagłówki ciasno i ze ściśniętym interlinią, tekst zasadniczy luźniej */
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.25rem, 6vw, 4.5rem);
+}
+
+p {
+  margin: 0;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+
+/* płaski kafelek: głębia z koloru tła, bez cienia i obramowania */
+.tile {
+  background: var(--surface);
+  border-radius: var(--radius-tile);
+  padding: clamp(1.5rem, 4vw, 3rem);
+}
+
+/* tryby ułatwień dostępu: mniej ruchu, więcej kontrastu */
+@media (prefers-contrast: more) {
+  :root {
+    --text-muted: #d1d1d6;
+  }
+}
+
+/* --- poświata, gradient i kursywa (wzorzec nr 1) --- */
+
+/* limonkowa łuna za zawartością strony, przy górnej krawędzi */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 90% 55% at 50% 0%,
+    rgba(200, 240, 49, 0.31),
+    rgba(200, 240, 49, 0.1) 50%,
+    transparent 80%
+  );
+}
+
+/* limonkowa poświata od dołu: najjaśniejsza na środku, z delikatnymi pionowymi smugami */
+body::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 60vh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, rgba(0, 0, 0, 0.14) 9px 12px),
+    repeating-linear-gradient(90deg, transparent 0 23px, rgba(0, 0, 0, 0.1) 23px 26px),
+    radial-gradient(
+      ellipse 65% 100% at 50% 100%,
+      rgba(200, 240, 49, 0.41),
+      rgba(200, 240, 49, 0.13) 50%,
+      transparent 80%
+    );
+  -webkit-mask-image: linear-gradient(to top, #000 15%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 15%, transparent 100%);
+}
+
+/* karta z delikatnym gradientem w stronę akcentu */
+.glow-card {
+  position: relative;
+  background:
+    linear-gradient(160deg, rgba(200, 240, 49, 0.13), transparent 60%),
+    rgba(28, 28, 30, 0.72) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(200, 240, 49, 0.17);
+}
+
+/* łuna wokół karty: rozmyty akcent leżący pod nią */
+.glow-card::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 50% 0%, rgba(200, 240, 49, 0.42), transparent 70%);
+  filter: blur(32px);
+  opacity: 0.8;
+}
+
+/* wyróżnione słowo w nagłówku: pochylone, szeryfowe, w kolorze akcentu */
+.accent-word {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+/* mniej przezroczystości: bez łuny i gradientu */
+@media (prefers-reduced-transparency: reduce) {
+  body::before,
+  body::after,
+  .glow-card::before {
+    display: none;
+  }
+  .glow-card {
+    background: var(--surface) !important;
+  }
+}
+
+/* --- układ: nagłówek (logo + tytuł) i pasek z opcjami --- */
+
+/* półprzezroczysty, rozmyty nagłówek: treść przewija się pod nim */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  padding-block: 1rem 0.75rem;
+  background:
+    linear-gradient(180deg, rgba(200, 240, 49, 0.11), rgba(200, 240, 49, 0.02)),
+    rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid rgba(200, 240, 49, 0.22);
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.app-title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 6.5vw, 3.25rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.app-nav {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.5rem 0.75rem; /* miejsce na powiększenie i poświatę, żeby nic nie ucinało */
+  margin-inline: -0.5rem;
+  overflow-x: auto; /* gdyby pozycji przybyło, pasek da się przewijać na telefonie */
+  scrollbar-width: none;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* wygodny cel dla palca */
+  padding-inline: 1.25rem;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    transform 160ms ease-out;
+}
+
+@media (hover: hover) {
+  .nav-link:hover {
+    transform: scale(1.08);
+  }
+}
+
+.nav-link:hover {
+  color: var(--text);
+}
+
+.nav-link:active {
+  transform: scale(0.97);
+}
+
+.nav-link-active {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 21px rgba(200, 240, 49, 0.32); /* limonkowa poświata aktywnej opcji */
+}
+
+.nav-link-active:hover {
+  color: var(--on-accent);
+}
+
+.nav-link:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* kropka połączenia z serwerem */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.status-ok {
+  background: var(--accent);
+}
+
+.status-error {
+  background: #ff453a;
+}
+
+/* na wąskim ekranie sama kropka, bez podpisu */
+@media (max-width: 36em) {
+  .status-text {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link {
+    transition: none;
+  }
+  .nav-link:hover,
+  .nav-link:active {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .app-header {
+    background: var(--bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ranking Elo z małą zmianą w prawym górnym rogu liczby */
+.elo-value {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.elo-number {
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.elo-change {
+  display: inline-block;
+  min-width: 3.6em; /* stała szerokość: liczby Elo w kolumnie ustawiają się równo */
+  text-align: left;
+  font-size: 0.55rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.elo-up {
+  color: #30d158;
+}
+
+.elo-down {
+  color: #ff453a;
+}
+
+.elo-same {
+  color: var(--text-muted);
+}
+
+/* karta będąca linkiem: po najechaniu lekko się powiększa */
+.card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 160ms ease-out;
+}
+
+@media (hover: hover) {
+  .card-link:hover {
+    transform: scale(1.02);
+  }
+}
+
+.card-link:active {
+  transform: scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-link,
+  .card-link:hover,
+  .card-link:active {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* okno rankingu o stałej wysokości z własnym przewijaniem */
+.pick-panel {
+  display: flex;
+  flex-direction: column;
+  height: clamp(380px, 62vh, 560px);
+}
+
+.pick-scroll {
+  flex: 1;
+  min-height: 0; /* pozwala dzieciom we flexie się przewijać zamiast rozpychać okno */
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+/* prawa kolumna: lista startowa + rozstawienie; na komputerze kończy się tam, gdzie ranking po lewej */
+.pick-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+}
+
+.pick-fill {
+  display: flex;
+  flex-direction: column;
+  height: clamp(320px, 50vh, 480px); /* telefon: stała wysokość z przewijaniem */
+}
+
+@media (min-width: 62em) {
+  .pick-column {
+    height: clamp(380px, 62vh, 560px); /* ta sama wysokość co .pick-panel */
+  }
+
+  .pick-fill {
+    flex: 1; /* lista zajmuje to, co zostaje nad panelem rozstawienia, i przewija się w środku */
+    min-height: 0;
+    height: auto;
+  }
+}
+
+/* ranking do wyboru: na telefonie na górze (żeby od razu wybierać), na komputerze po prawej */
+.pick-ranking {
+  order: -1;
+}
+
+@media (min-width: 62em) {
+  .pick-ranking {
+    order: 0;
+  }
+}
+
+/* wiersze rankingu do wyboru */
+.pick-row {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 16px;
+  transition: background-color 120ms ease-out;
+}
+
+/* wiersz będący linkiem (lista turniejów) */
+a.pick-row {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .pick-row:hover {
+    background: rgba(200, 240, 49, 0.1);
+  }
+}
+
+.pick-row:active {
+  background: rgba(200, 240, 49, 0.18);
+}
+
+.pick-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pick-row {
+    transition: none;
+  }
+}
+
+/* --- mecze i drabinka --- */
+
+.match-card {
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.5); /* biała ramka wokół meczu */
+}
+
+.match-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  min-height: 24px;
+}
+
+.match-score {
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  width: 1rem;
+  text-align: right;
+}
+
+/* małe punkty z kolejnych setów: wąskie kolumny pod sobą, oddzielone od wyniku w setach linią */
+.match-set-points {
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  width: 1.1rem;
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.match-score + .match-set-points {
+  margin-left: 0.1rem;
+  padding-left: 0.4rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.15);
+  box-sizing: content-box;
+}
+
+/* kolumny rund; na wąskim ekranie przewijane w poziomie z zatrzaskiem */
+.bracket {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: 0.75rem;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+
+.bracket-round {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 min(280px, 82vw);
+  scroll-snap-align: start;
+}
+
+/* mecze późniejszych rund ustawiają się między meczami poprzedniej */
+.bracket-matches {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 0.75rem;
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bracket {
+    scroll-behavior: auto;
+  }
+}
+
+/* mecz klikalny: otwiera wpisywanie wyniku */
+.match-card-button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  transition: background-color 120ms ease-out;
+}
+
+@media (hover: hover) {
+  .match-card-button:hover {
+    background: rgba(200, 240, 49, 0.1) !important;
+    border-color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.match-card-button:active {
+  background: rgba(200, 240, 49, 0.18) !important;
+}
+
+.match-card-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-card-button {
+    transition: none;
+  }
+}
+
+/* klub pod nazwiskiem: bardzo drobny, w kolorze akcentu, w osobnej linii (z dala od żółtego kursu) */
+.club-tag {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+}
+
+/* "Wpisz wynik": biała pigułka, żeby odróżnić przycisk od limonkowego zwycięzcy i klubu */
+.match-cta {
+  display: inline-block;
+  margin-top: 0.4rem;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* kurs bukmacherski: czarny napis na żółtym tle (karta meczu i okienko wyniku) */
+.match-odds,
+.odds-badge {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 6px;
+  background: #ffd23f;
+  color: #111;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.match-odds {
+  flex-shrink: 0;
+  min-width: 2.6rem;
+}
