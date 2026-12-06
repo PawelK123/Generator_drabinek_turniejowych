@@ -7,18 +7,20 @@ interface Props {
   match: Match
   names: Map<number, string> // id zawodnika -> "Imię Nazwisko"
   clubs?: Map<number, string | null> // id zawodnika -> klub (pokazywany drobnym drukiem przy nazwisku)
+  waitingLabel?: string // opis pustego miejsca (domyślnie: czeka na zwycięzcę poprzedniej rundy)
   onSelect?: (match: Match) => void // kliknięcie otwiera wpisywanie wyniku
 }
 
 // Mecz w drabince albo w grupie: dwie linie (zawodnik i wygrane sety), pod spodem wyniki setów.
-export function MatchCard({ match, names, clubs, onSelect }: Props) {
+export function MatchCard({ match, names, clubs, waitingLabel = 'Czeka na zwycięzcę', onSelect }: Props) {
   const finished = match.status === 'finished'
   // wynik da się wpisać tylko, gdy znani są obaj zawodnicy (wolny los i puste miejsca odpadają)
   const playable = match.player1_id !== null && match.player2_id !== null && match.result_type !== 'bye'
   const clickable = onSelect !== undefined && playable
   // kursy tylko dla meczów, które jeszcze się nie odbyły (przy zbyt małej historii model ich nie poda)
   const odds = useMatchOdds(match.id, playable && !finished).data
-  const showOdds = odds?.available === true
+  // po rozegraniu meczu kursy znikają, także te, które zostały jeszcze w pamięci podręcznej
+  const showOdds = !finished && odds?.available === true
 
   // Jak w tenisie: nazwisko, wygrane sety, a obok małe punkty z kolejnych setów (po jednej kolumnie na set).
   function playerLine(side: 1 | 2) {
@@ -27,7 +29,7 @@ export function MatchCard({ match, names, clubs, onSelect }: Props) {
     const isWinner = finished && playerId !== null && match.winner_id === playerId
     let label: string
     if (playerId !== null) label = names.get(playerId) ?? `Zawodnik ${playerId}`
-    else label = match.result_type === 'bye' ? 'Wolny los' : 'Czeka na zwycięzcę'
+    else label = match.result_type === 'bye' ? 'Wolny los' : waitingLabel
 
     return (
       <div className="match-line">

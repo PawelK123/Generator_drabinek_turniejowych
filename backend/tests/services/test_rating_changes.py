@@ -39,3 +39,15 @@ def test_rows_are_ordered_by_history_id_not_by_input_order():
         (1, 7, 100, 1000.0, 1016.0),
     ]
     assert latest_tournament_change(rows) == {7: pytest.approx(40.0)}
+
+
+def test_elo_in_tournament_uses_first_before_and_last_after():
+    from app.services.rating_service import elo_in_tournament
+
+    rows = [
+        (2, 1, 1016.0, 1030.0),  # zawodnik 1, drugi mecz
+        (1, 1, 1000.0, 1016.0),  # zawodnik 1, pierwszy mecz
+        (3, 2, 1000.0, 984.0),
+    ]
+    assert elo_in_tournament(rows) == {1: (1000.0, 1030.0), 2: (1000.0, 984.0)}
+    assert elo_in_tournament([]) == {}

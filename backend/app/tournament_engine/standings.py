@@ -35,6 +35,9 @@ class Standing:
     sets_lost: int = 0
     small_points_for: int = 0
     small_points_against: int = 0
+    # true: nic nie rozstrzygnęło kolejności względem poprzednika w tabeli (rozdzieliło go tylko
+    # rozstawienie), więc to miejsce zawodnicy dzielą (ex aequo)
+    tied_with_previous: bool = False
 
     @property
     def set_diff(self) -> int:
@@ -51,10 +54,16 @@ def _break_tie(tied: list[Standing], head_to_head: dict[frozenset, int], seed_in
         winner_id = head_to_head.get(frozenset((a.player_id, b.player_id)))
         if winner_id is not None:
             return [a, b] if winner_id == a.player_id else [b, a]
-    return sorted(
+    ordered = sorted(
         tied,
         key=lambda s: (-s.set_diff, -s.small_points_diff, seed_index[s.player_id]),
     )
+    for previous, current in zip(ordered, ordered[1:]):
+        current.tied_with_previous = (
+            previous.set_diff == current.set_diff
+            and previous.small_points_diff == current.small_points_diff
+        )
+    return ordered
 
 
 def compute_standings(player_ids: list[int], results: list[MatchResult]) -> list[Standing]:

@@ -26,7 +26,7 @@ def test_start_builds_bracket_with_byes(api, five_player_cup):
     assert sorted(player_of_seed) == [1, 2, 3, 4, 5]
 
     matches = api.matches(tournament_id)
-    assert len(matches) == 7  # drabinka na 8 miejsc: 4 + 2 + 1
+    assert len(matches) == 8  # drabinka na 8 miejsc: 4 + 2 + 1, a do tego mecz o 3. miejsce
     byes = [m for m in matches if m["result_type"] == "bye"]
     assert len(byes) == 3
     assert all(m["status"] == "finished" and m["winner_id"] == m["player1_id"] for m in byes)

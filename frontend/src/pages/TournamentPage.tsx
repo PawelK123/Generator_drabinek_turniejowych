@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import { AvailablePlayers } from '../components/AvailablePlayers.tsx'
+import { FinalStandings } from '../components/FinalStandings.tsx'
 import { StageResults } from '../components/StageResults.tsx'
 import { StartControls } from '../components/StartControls.tsx'
 import { StartList } from '../components/StartList.tsx'
@@ -177,6 +178,9 @@ export function TournamentPage() {
         </SimpleGrid>
       ) : (
         <>
+          {tournament.status === 'finished' && (
+            <FinalStandings tournamentId={tournamentId} names={names} clubs={clubs} />
+          )}
           <StageResults tournamentId={tournamentId} stages={tournament.stages} names={names} clubs={clubs} />
           <div className="pick-column">{renderList(full.open)}</div>
         </>

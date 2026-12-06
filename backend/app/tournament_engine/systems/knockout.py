@@ -4,6 +4,9 @@ Drabinka ma rozmiar będący potęgą dwójki (4, 8, 16, ...). Jeśli zawodnikó
 najwyżej rozstawieni dostają wolny los (bye) w pierwszej rundzie i od razu awansują.
 Mecze są numerowane od zera w obrębie rundy, a zwycięzca meczu (runda r, pozycja p)
 trafia do meczu (runda r+1, pozycja p // 2) na miejsce p % 2 (0 = player1, 1 = player2).
+
+Od 4 zawodników jest też mecz o 3. miejsce: leży w ostatniej rundzie na pozycji 1 (finał ma
+pozycję 0), a trafiają do niego przegrani półfinałów, na miejsce p % 2 jak zwycięzcy.
 """
 from dataclasses import dataclass
 
@@ -15,6 +18,13 @@ class MatchSpec:
     player1_id: int | None = None
     player2_id: int | None = None
     is_bye: bool = False  # wolny los: player1 awansuje bez gry, player2 jest pusty
+
+
+# mecz o 3. miejsce leży w ostatniej rundzie obok finału (finał ma pozycję 0)
+THIRD_PLACE_POSITION = 1
+
+# tyle zawodników trzeba, żeby oba półfinały były prawdziwymi meczami (bez wolnego losu)
+MIN_PLAYERS_FOR_THIRD_PLACE = 4
 
 
 def bracket_size(n_players: int) -> int:
@@ -73,5 +83,8 @@ def build_knockout(seeded_player_ids: list[int]) -> list[MatchSpec]:
                 target.player2_id = spec.player1_id
         else:
             spec.player2_id = seeded_player_ids[seed_b - 1]
+
+    if n >= MIN_PLAYERS_FOR_THIRD_PLACE:
+        specs[(rounds, THIRD_PLACE_POSITION)] = MatchSpec(round=rounds, position=THIRD_PLACE_POSITION)
 
     return sorted(specs.values(), key=lambda s: (s.round, s.position))

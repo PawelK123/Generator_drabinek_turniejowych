@@ -591,3 +591,96 @@ a.pick-row {
   flex-shrink: 0;
   min-width: 2.6rem;
 }
+
+/* --- klasyfikacja końcowa (tabela jak w wynikach turniejów) --- */
+
+.final-table-wrap {
+  overflow-x: auto;
+}
+
+.final-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.final-table th {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(200, 240, 49, 0.14);
+}
+
+.final-table th:first-child {
+  border-top-left-radius: 10px;
+}
+
+.final-table th:last-child {
+  border-top-right-radius: 10px;
+}
+
+.final-table td {
+  padding: 0.5rem 0.75rem;
+  vertical-align: middle;
+}
+
+.final-table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.final-place {
+  width: 5.5rem;
+  text-align: right !important;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.final-note {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.final-elo {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.final-name {
+  font-weight: 500;
+}
+
+.final-first {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+@media (max-width: 575px) {
+  .final-note {
+    display: none;
+  }
+}
+
+/* mecz o 3. miejsce na dole kolumny, z dala od finału */
+.bracket-side .bracket-matches {
+  justify-content: flex-end;
+}
+
+/* komputer: kolumny drabinki dzielą szerokość po równo, więc bez paska przewijania
+   (pasek wraca tylko wtedy, gdy kolumn jest tak dużo, że nie zmieszczą się nawet w najmniejszej szerokości) */
+@media (min-width: 900px) {
+  .bracket {
+    scroll-snap-type: none;
+    padding-bottom: 0;
+  }
+
+  .bracket-round {
+    flex: 1 1 0;
+    min-width: 210px;
+  }
+}

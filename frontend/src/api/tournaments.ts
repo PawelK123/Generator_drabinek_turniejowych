@@ -1,4 +1,5 @@
 import type {
+  FinalStandingRow,
   Group,
   GroupStanding,
   Match,
@@ -76,4 +77,9 @@ export function enterResult(matchId: number, result: ResultInput): Promise<Match
 // Kursy na mecz, który jeszcze się nie odbył (model uczy się na zakończonych meczach).
 export function fetchOdds(matchId: number): Promise<Odds> {
   return apiFetch<Odds>(`/matches/${matchId}/odds`)
+}
+
+// Klasyfikacja końcowa zakończonego turnieju (miejsca dzielone oznaczone jako ex aequo).
+export function fetchFinalStandings(tournamentId: number): Promise<FinalStandingRow[]> {
+  return apiFetch<FinalStandingRow[]>(`/tournaments/${tournamentId}/final-standings`)
 }

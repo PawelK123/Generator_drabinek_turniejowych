@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { enterResult, fetchGroups, fetchOdds, fetchMatches, fetchStandings } from '../api/tournaments.ts'
+import { enterResult, fetchFinalStandings, fetchGroups, fetchOdds, fetchMatches, fetchStandings } from '../api/tournaments.ts'
 import type { ResultInput } from '../types/api.ts'
 
 // Mecze, grupy i tabele istnieją dopiero po starcie turnieju, dlatego pobieramy je tylko wtedy.
@@ -49,5 +49,14 @@ export function useMatchOdds(matchId: number, enabled: boolean) {
     enabled,
     staleTime: 5 * 60 * 1000,
     retry: false, // 409 (np. mecz już rozegrany) nie przejdzie po ponowieniu
+  })
+}
+
+// Klasyfikacja końcowa istnieje dopiero po zakończeniu turnieju.
+export function useFinalStandings(tournamentId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['tournament', tournamentId, 'final-standings'],
+    queryFn: () => fetchFinalStandings(tournamentId),
+    enabled: enabled && Number.isInteger(tournamentId),
   })
 }

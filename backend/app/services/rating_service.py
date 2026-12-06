@@ -108,3 +108,33 @@ def record_match_rating(
                          rating_before=before[match.player1_id], rating_after=after1))
     db.add(RatingHistory(player_id=match.player2_id, match_id=match.id,
                          rating_before=before[match.player2_id], rating_after=after2))
+
+
+def elo_in_tournament(rows: list[tuple[int, int, float, float]]) -> dict[int, tuple[float, float]]:
+    """Elo każdego zawodnika przed pierwszym i po ostatnim meczu turnieju (czysta logika, bez bazy).
+
+    Wiersze: (id wpisu, id zawodnika, ranking przed, ranking po). Zawodnik bez rozegranego
+    meczu (np. same walkowery) nie ma wpisu.
+    """
+    first_before: dict[int, float] = {}
+    last_after: dict[int, float] = {}
+    for _, player_id, before, after in sorted(rows, key=lambda row: row[0]):
+        first_before.setdefault(player_id, before)
+        last_after[player_id] = after
+    return {pid: (first_before[pid], last_after[pid]) for pid in first_before}
+
+
+def tournament_elo(db: Session, tournament_id: int) -> dict[int, tuple[float, float]]:
+    """Elo zawodników przed turniejem i po nim, na podstawie historii rankingu."""
+    rows = db.execute(
+        select(
+            RatingHistory.id,
+            RatingHistory.player_id,
+            RatingHistory.rating_before,
+            RatingHistory.rating_after,
+        )
+        .join(Match, RatingHistory.match_id == Match.id)
+        .join(Stage, Match.stage_id == Stage.id)
+        .where(Stage.tournament_id == tournament_id)
+    ).all()
+    return elo_in_tournament([tuple(row) for row in rows])

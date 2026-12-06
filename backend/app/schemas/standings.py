@@ -23,3 +23,14 @@ class GroupStanding(BaseModel):
     stage_id: int
     name: str
     rows: list[StandingRow]
+
+
+class FinalStandingRow(BaseModel):
+    """Miejsce zawodnika w klasyfikacji końcowej turnieju."""
+
+    rank: int
+    shared: bool  # true: miejsce dzielone z innym zawodnikiem (ex aequo)
+    player_id: int
+    note: str  # skąd to miejsce: runda, w której odpadł, albo punkty w grupie
+    elo_after: float | None = None  # Elo po ostatnim meczu turnieju (brak: nie rozegrał meczu)
+    elo_change: float | None = None  # zmiana Elo w tym turnieju

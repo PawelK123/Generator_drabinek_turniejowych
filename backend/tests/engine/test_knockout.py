@@ -50,7 +50,8 @@ def test_three_players_one_bye():
 
 def test_five_players_byes_and_early_meeting():
     specs = {(s.round, s.position): s for s in build_knockout([1, 2, 3, 4, 5])}
-    assert len(specs) == 7
+    assert len(specs) == 8  # drabinka na 8 miejsc (7 meczów) i mecz o 3. miejsce
+    assert (specs[(3, 1)].player1_id, specs[(3, 1)].player2_id) == (None, None)  # obsadzą go przegrani półfinałów
     assert sum(s.is_bye for s in specs.values()) == 3
     assert (specs[(1, 1)].player1_id, specs[(1, 1)].player2_id) == (4, 5)
     # rozstawieni 2 i 3 mieli wolny los, więc spotykają się od razu w drugiej rundzie
@@ -64,8 +65,11 @@ def test_structure_for_many_sizes(n):
     specs = build_knockout(ids)
     size = bracket_size(n)
 
-    assert len(specs) == size - 1
+    has_third_place = n >= 4  # przy 2-3 zawodnikach nie ma dwóch rozegranych półfinałów
+    assert len(specs) == size - 1 + (1 if has_third_place else 0)
     assert sum(s.is_bye for s in specs) == size - n
+    last_round = max(s.round for s in specs)
+    assert any(s.round == last_round and s.position == 1 for s in specs) == has_third_place
 
     # każdy zawodnik jest w pierwszej rundzie dokładnie raz
     first = [s for s in specs if s.round == 1]
@@ -98,3 +102,15 @@ def test_structure_for_many_sizes(n):
         pos_of.update({s.player2_id: s.position for s in first if s.player2_id is not None})
         half = size // 4  # połowa drabinki w pierwszej rundzie (liczona w pozycjach meczów)
         assert pos_of[1] // half != pos_of[2] // half
+
+
+def test_third_place_match_is_next_to_the_final_and_has_no_players_yet():
+    specs = {(s.round, s.position): s for s in build_knockout([1, 2, 3, 4])}
+    assert sorted(specs) == [(1, 0), (1, 1), (2, 0), (2, 1)]
+    third = specs[(2, 1)]
+    assert (third.player1_id, third.player2_id, third.is_bye) == (None, None, False)
+
+
+def test_no_third_place_match_for_three_players():
+    specs = build_knockout([1, 2, 3])
+    assert len(specs) == 3  # półfinał z wolnym losem, drugi półfinał i finał

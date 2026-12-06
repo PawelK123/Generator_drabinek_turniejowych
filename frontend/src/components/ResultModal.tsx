@@ -54,7 +54,8 @@ function ResultForm({ tournamentId, match, setsToWin, names, onClose }: Omit<Pro
   const [serverError, setServerError] = useState<string | null>(null)
   const save = useEnterResult(tournamentId)
 
-  const odds = useMatchOdds(match.id, match.status !== 'finished').data
+  const oddsData = useMatchOdds(match.id, match.status !== 'finished').data
+  const odds = match.status === 'finished' ? undefined : oddsData
   const race = analyzeRace(values, setsToWin)
   const canSave = mode === 'sets' ? race.valid : walkoverWinner !== null
 

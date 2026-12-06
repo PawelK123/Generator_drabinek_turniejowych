@@ -143,3 +143,13 @@ export interface Odds {
   odds_p1: number | null
   odds_p2: number | null
 }
+
+// Miejsce w klasyfikacji końcowej; shared = miejsce dzielone z innym zawodnikiem (ex aequo).
+export interface FinalStandingRow {
+  rank: number
+  shared: boolean
+  player_id: number
+  note: string
+  elo_after: number | null // Elo po ostatnim meczu turnieju
+  elo_change: number | null // zmiana Elo w tym turnieju
+}

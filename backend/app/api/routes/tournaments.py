@@ -8,7 +8,8 @@ from app.models import Group, GroupMember, Match, Player, Stage, Tournament, Tou
 from app.models.enums import StageType, TournamentStatus
 from app.schemas.match import MatchRead, SeedsUpdate, StartRequest
 from app.schemas.stage import GroupRead, StageCreate
-from app.schemas.standings import GroupStanding
+from app.schemas.standings import FinalStandingRow, GroupStanding
+from app.services.final_standings_service import FinalStandingsError, final_standings
 from app.services.standings_service import group_standings
 from app.services.tournament_service import StartError, start_tournament
 from app.schemas.tournament import (
@@ -288,3 +289,19 @@ def get_standings(
     """Tabele grup: miejsce, punkty (2 za wygraną, 1 za porażkę), sety i małe punkty."""
     tournament = _get_own_tournament(db, user, tournament_id)
     return group_standings(db, tournament)
+
+
+@router.get("/{tournament_id}/final-standings", response_model=list[FinalStandingRow])
+def get_final_standings(
+    tournament_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Klasyfikacja końcowa zakończonego turnieju. Miejsca dzielone są oznaczone (ex aequo)."""
+    tournament = _get_own_tournament(db, user, tournament_id)
+    if tournament.status != TournamentStatus.FINISHED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Turniej jeszcze się nie zakończył")
+    try:
+        return final_standings(db, tournament)
+    except FinalStandingsError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc

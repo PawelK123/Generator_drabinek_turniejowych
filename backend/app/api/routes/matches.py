@@ -9,6 +9,7 @@ from app.models.enums import MatchStatus, ResultType, StageType, TournamentStatu
 from app.schemas.match import MatchRead, ResultIn
 from app.services.rating_service import clear_match_rating, has_later_ratings, record_match_rating
 from app.tournament_engine.scoring import evaluate_race_to
+from app.tournament_engine.systems.knockout import THIRD_PLACE_POSITION
 
 router = APIRouter(prefix="/matches", tags=["matches"])
 
@@ -45,8 +46,9 @@ def enter_result(
     if match.result_type == ResultType.BYE or match.player1_id is None or match.player2_id is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "W tym meczu nie ma jeszcze obu zawodników")
 
-    # następny mecz zwycięzcy w drabince (brak = to był finał)
+    # następny mecz zwycięzcy w drabince (brak = to był finał) i mecz o 3. miejsce dla przegranego półfinału
     next_match = None
+    third_match = None
     if stage.type == StageType.KNOCKOUT:
         next_match = db.scalar(
             select(Match)
@@ -57,14 +59,23 @@ def enter_result(
                 Match.position == match.position // 2,
             )
         )
-    if (
-        match.status == MatchStatus.FINISHED
-        and next_match is not None
-        and (next_match.status == MatchStatus.FINISHED or next_match.sets)
+        last_round = db.scalar(select(func.max(Match.round)).where(Match.stage_id == stage.id))
+        if match.round == last_round - 1:
+            third_match = db.scalar(
+                select(Match)
+                .options(selectinload(Match.sets))
+                .where(
+                    Match.stage_id == stage.id,
+                    Match.round == last_round,
+                    Match.position == THIRD_PLACE_POSITION,
+                )
+            )
+    if match.status == MatchStatus.FINISHED and any(
+        m is not None and (m.status == MatchStatus.FINISHED or m.sets) for m in (next_match, third_match)
     ):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Następny mecz zwycięzcy już się rozpoczął, nie można zmienić tego wyniku",
+            "Następny mecz zawodników już się rozpoczął, nie można zmienić tego wyniku",
         )
 
     if match.status == MatchStatus.FINISHED and has_later_ratings(db, match.id):
@@ -102,25 +113,29 @@ def enter_result(
     match.status = MatchStatus.FINISHED
 
     is_last_stage = stage.position == max(s.position for s in tournament.stages)
-    if stage.type == StageType.KNOCKOUT:
-        if next_match is not None:
-            # zwycięzca zajmuje miejsce w następnym meczu (nadpisuje poprzedniego przy poprawce wyniku)
-            if match.position % 2 == 0:
-                next_match.player1_id = winner_id
-            else:
-                next_match.player2_id = winner_id
-        elif is_last_stage:
-            tournament.status = TournamentStatus.FINISHED  # finał ostatniego etapu zakończony
-    else:
-        # etap grupowy: kończy się, gdy rozegrano wszystkie mecze wszystkich grup
-        db.flush()
-        unfinished = db.scalar(
-            select(func.count())
-            .select_from(Match)
-            .where(Match.stage_id == stage.id, Match.status != MatchStatus.FINISHED)
-        )
-        if unfinished == 0 and is_last_stage:
-            tournament.status = TournamentStatus.FINISHED
+    if next_match is not None:
+        # zwycięzca zajmuje miejsce w następnym meczu (nadpisuje poprzedniego przy poprawce wyniku)
+        if match.position % 2 == 0:
+            next_match.player1_id = winner_id
+        else:
+            next_match.player2_id = winner_id
+    if third_match is not None:
+        # przegrany półfinału gra o 3. miejsce
+        loser_id = match.player2_id if winner_id == match.player1_id else match.player1_id
+        if match.position % 2 == 0:
+            third_match.player1_id = loser_id
+        else:
+            third_match.player2_id = loser_id
+
+    # etap kończy się, gdy rozegrano wszystkie jego mecze (w drabince: finał i mecz o 3. miejsce)
+    db.flush()
+    unfinished = db.scalar(
+        select(func.count())
+        .select_from(Match)
+        .where(Match.stage_id == stage.id, Match.status != MatchStatus.FINISHED)
+    )
+    if unfinished == 0 and is_last_stage:
+        tournament.status = TournamentStatus.FINISHED
 
     db.commit()
     return _load_match(db, match_id, user)

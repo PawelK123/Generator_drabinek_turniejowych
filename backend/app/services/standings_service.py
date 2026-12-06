@@ -5,10 +5,10 @@ from sqlalchemy.orm import Session, selectinload
 from app.models import Group, GroupMember, Match, Stage, Tournament
 from app.models.enums import MatchStatus, ResultType
 from app.schemas.standings import GroupStanding, StandingRow
-from app.tournament_engine.standings import MatchResult, compute_standings
+from app.tournament_engine.standings import MatchResult, Standing, compute_standings
 
 
-def group_standings(db: Session, tournament: Tournament) -> list[GroupStanding]:
+def group_tables(db: Session, tournament: Tournament) -> list[tuple[Group, list[Standing]]]:
     """Tabela każdej grupy turnieju (puste, jeśli turniej nie ma etapu grupowego albo się nie rozpoczął)."""
     seed_of = {e.player_id: e.seed or 0 for e in tournament.entries}
 
@@ -47,10 +47,18 @@ def group_standings(db: Session, tournament: Tournament) -> list[GroupStanding]:
             )
         )
 
-    standings = []
+    tables = []
     for gid, group in groups.items():
         ids = sorted(members[gid], key=lambda pid: seed_of.get(pid, 0))
-        table = compute_standings(ids, results_by_group[gid])
+        tables.append((group, compute_standings(ids, results_by_group[gid])))
+    return tables
+
+
+def group_standings(db: Session, tournament: Tournament) -> list[GroupStanding]:
+    """Tabele grup w postaci odpowiedzi API."""
+    standings = []
+    for group, table in group_tables(db, tournament):
+        gid = group.id
         standings.append(
             GroupStanding(
                 group_id=gid,
