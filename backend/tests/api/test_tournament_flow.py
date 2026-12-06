@@ -33,8 +33,8 @@ def test_start_builds_bracket_with_byes(api, five_player_cup):
 
     bracket = api.bracket(tournament_id)
     assert (bracket[(1, 1)]["player1_id"], bracket[(1, 1)]["player2_id"]) == (
-        player_of_seed[4],
         player_of_seed[5],
+        player_of_seed[4],
     )
     # wolny los najwyżej rozstawionego trafia od razu do drugiej rundy
     assert bracket[(2, 0)]["player1_id"] == player_of_seed[1]
@@ -66,7 +66,7 @@ def test_manual_seeding_sets_first_round_pairs(api):
 
     bracket = api.bracket(tournament_id)
     assert (bracket[(1, 0)]["player1_id"], bracket[(1, 0)]["player2_id"]) == (order[0], order[3])
-    assert (bracket[(1, 1)]["player1_id"], bracket[(1, 1)]["player2_id"]) == (order[1], order[2])
+    assert (bracket[(1, 1)]["player1_id"], bracket[(1, 1)]["player2_id"]) == (order[2], order[1])
 
 
 # --- wyniki meczów -----------------------------------------------------------------

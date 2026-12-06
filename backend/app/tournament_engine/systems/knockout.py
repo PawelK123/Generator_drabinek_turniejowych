@@ -36,15 +36,23 @@ def bracket_size(n_players: int) -> int:
 
 
 def bracket_seed_order(size: int) -> list[int]:
-    """Kolejność rozstawień w pierwszej rundzie, np. dla 8: [1, 8, 4, 5, 2, 7, 3, 6].
+    """Kolejność rozstawień w pierwszej rundzie, np. dla 8: [1, 8, 5, 4, 3, 6, 7, 2].
 
-    Sąsiednie dwa numery tworzą parę (1-8, 4-5, 2-7, 3-6). Dzięki temu najwyżsi
-    rozstawieni spotykają się najpóźniej, a każda para daje w sumie size + 1.
+    Sąsiednie dwa numery tworzą parę (1-8, 5-4, 3-6, 7-2), a każda para daje w sumie size + 1.
+    Najwyżej rozstawieni spotykają się najpóźniej: numer 1 jest na samej górze drabinki, numer 2
+    na samym dole (jak w drabinkach tenisowych), więc zagrają ze sobą dopiero w finale.
+    Faworyci naprzemiennie stoją na górze i na dole pary: dla 32 to
+    1-32, 17-16, 9-24, 25-8, 5-28, 21-12, 13-20, 29-4, 3-30, 19-14, 11-22, 27-6, 7-26, 23-10, 15-18, 31-2.
     """
     order = [1]
     while len(order) < size:
         total = len(order) * 2 + 1
-        order = [x for seed in order for x in (seed, total - seed)]
+        # parzyste miejsca: (numer, przeciwnik), nieparzyste: (przeciwnik, numer)
+        order = [
+            x
+            for index, seed in enumerate(order)
+            for x in ((seed, total - seed) if index % 2 == 0 else (total - seed, seed))
+        ]
     return order
 
 
@@ -72,8 +80,9 @@ def build_knockout(seeded_player_ids: list[int]) -> list[MatchSpec]:
     for p in range(size // 2):
         seed_a, seed_b = order[2 * p], order[2 * p + 1]
         spec = specs[(1, p)]
-        spec.player1_id = seeded_player_ids[seed_a - 1]
-        if seed_b > n:
+        if max(seed_a, seed_b) > n:
+            # wolny los: w meczu zostaje tylko zawodnik z niższym numerem (nie zależy od kolejności w parze)
+            spec.player1_id = seeded_player_ids[min(seed_a, seed_b) - 1]
             spec.is_bye = True
             nr, np_, slot = next_slot(1, p)
             target = specs[(nr, np_)]
@@ -82,6 +91,7 @@ def build_knockout(seeded_player_ids: list[int]) -> list[MatchSpec]:
             else:
                 target.player2_id = spec.player1_id
         else:
+            spec.player1_id = seeded_player_ids[seed_a - 1]
             spec.player2_id = seeded_player_ids[seed_b - 1]
 
     if n >= MIN_PLAYERS_FOR_THIRD_PLACE:

@@ -63,6 +63,7 @@ export function TournamentPage() {
   const playersById = new Map((players ?? []).map((p) => [p.id, p]))
   const names = new Map(tournament.entries.map((e) => [e.player.id, `${e.player.first_name} ${e.player.last_name}`]))
   const clubs = new Map(tournament.entries.map((e) => [e.player.id, e.player.club]))
+  const seeds = new Map(tournament.entries.map((e) => [e.player.id, e.seed]))
   const entered = new Set(tournament.entries.map((e) => e.player.id))
   const available = (players ?? []).filter((p) => !entered.has(p.id))
 
@@ -181,8 +182,9 @@ export function TournamentPage() {
           {tournament.status === 'finished' && (
             <FinalStandings tournamentId={tournamentId} names={names} clubs={clubs} />
           )}
-          <StageResults tournamentId={tournamentId} stages={tournament.stages} names={names} clubs={clubs} />
-          <div className="pick-column">{renderList(full.open)}</div>
+          <StageResults tournamentId={tournamentId} stages={tournament.stages} names={names} clubs={clubs} seeds={seeds} />
+          {/* po zakończeniu turnieju lista startowa nie jest potrzebna: są wyniki, drabinka i klasyfikacja */}
+          {tournament.status !== 'finished' && <div className="pick-column">{renderList(full.open)}</div>}
         </>
       )}
       <Modal opened={deleting} onClose={deleteModal.close} title="Usunąć szkic turnieju?" centered>

@@ -1,18 +1,20 @@
 import { Badge, Paper, Text } from '@mantine/core'
 import { useMatchOdds } from '../hooks/useMatches.ts'
 import type { Match } from '../types/api.ts'
+import { PlayerName } from './PlayerName.tsx'
 import { formatOdds } from '../utils/format.ts'
 
 interface Props {
   match: Match
   names: Map<number, string> // id zawodnika -> "Imię Nazwisko"
   clubs?: Map<number, string | null> // id zawodnika -> klub (pokazywany drobnym drukiem przy nazwisku)
+  seeds?: Map<number, number | null> // id zawodnika -> numer rozstawienia (pokazywany na biało w nawiasie)
   waitingLabel?: string // opis pustego miejsca (domyślnie: czeka na zwycięzcę poprzedniej rundy)
   onSelect?: (match: Match) => void // kliknięcie otwiera wpisywanie wyniku
 }
 
 // Mecz w drabince albo w grupie: dwie linie (zawodnik i wygrane sety), pod spodem wyniki setów.
-export function MatchCard({ match, names, clubs, waitingLabel = 'Czeka na zwycięzcę', onSelect }: Props) {
+export function MatchCard({ match, names, clubs, seeds, waitingLabel = 'Czeka na zwycięzcę', onSelect }: Props) {
   const finished = match.status === 'finished'
   // wynik da się wpisać tylko, gdy znani są obaj zawodnicy (wolny los i puste miejsca odpadają)
   const playable = match.player1_id !== null && match.player2_id !== null && match.result_type !== 'bye'
@@ -33,17 +35,20 @@ export function MatchCard({ match, names, clubs, waitingLabel = 'Czeka na zwyci�
 
     return (
       <div className="match-line">
-        <Text
-          truncate
-          style={{ flex: 1, minWidth: 0 }}
-          fw={isWinner ? 700 : 400}
-          // wolny los: imię i nazwisko na biało (limonkowy zostaje dla zwycięzcy rozegranego meczu i klubu)
-          c={playerId === null ? 'dimmed' : isWinner ? (match.result_type === 'bye' ? '#fff' : 'var(--accent)') : undefined}
-          fs={playerId === null ? 'italic' : undefined}
-        >
-          {label}
-          {playerId !== null && clubs?.get(playerId) && <span className="club-tag">{clubs.get(playerId)}</span>}
-        </Text>
+        {playerId !== null ? (
+          <PlayerName
+            name={label}
+            club={clubs?.get(playerId)}
+            seed={seeds?.get(playerId)}
+            bold={isWinner}
+            // zwycięzca limonkowy, przegrany przygaszony; wolny los i mecze bez wyniku na biało
+            color={isWinner ? (match.result_type === 'bye' ? '#d6d6d6' : 'var(--accent)') : finished ? 'var(--mantine-color-dimmed)' : '#d6d6d6'}
+          />
+        ) : (
+          <Text truncate style={{ flex: 1, minWidth: 0 }} c="dimmed" fs="italic">
+            {label}
+          </Text>
+        )}
         <Text fw={isWinner ? 700 : 400} c={isWinner ? 'var(--accent)' : 'dimmed'} className="match-score">
           {sets ?? ''}
         </Text>

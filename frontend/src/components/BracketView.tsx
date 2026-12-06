@@ -6,6 +6,7 @@ interface Props {
   matches: Match[] // mecze jednego etapu pucharowego
   names: Map<number, string>
   clubs?: Map<number, string | null>
+  seeds?: Map<number, number | null>
   onSelectMatch?: (match: Match) => void
 }
 
@@ -19,7 +20,7 @@ function roundTitle(round: number, lastRound: number): string {
 }
 
 // Drabinka: kolumny to rundy. Na telefonie przewija się w poziomie, kolumna zatrzaskuje się przy brzegu.
-export function BracketView({ matches, names, clubs, onSelectMatch }: Props) {
+export function BracketView({ matches, names, clubs, seeds, onSelectMatch }: Props) {
   if (matches.length === 0) return <Text c="dimmed">Brak meczów.</Text>
 
   const lastRound = Math.max(...matches.map((m) => m.round))
@@ -44,7 +45,7 @@ export function BracketView({ matches, names, clubs, onSelectMatch }: Props) {
               .filter((m) => m.round === round)
               .sort((a, b) => a.position - b.position)
               .map((m) => (
-                <MatchCard key={m.id} match={m} names={names} clubs={clubs} onSelect={onSelectMatch} />
+                <MatchCard key={m.id} match={m} names={names} clubs={clubs} seeds={seeds} onSelect={onSelectMatch} />
               ))}
           </div>
         </div>
@@ -59,6 +60,7 @@ export function BracketView({ matches, names, clubs, onSelectMatch }: Props) {
                 match={thirdPlace}
                 names={names}
                 clubs={clubs}
+                seeds={seeds}
                 onSelect={onSelectMatch}
                 waitingLabel="Czeka na przegranego"
               />

@@ -14,11 +14,35 @@ def test_bracket_size():
 
 def test_seed_order():
     assert bracket_seed_order(2) == [1, 2]
-    assert bracket_seed_order(4) == [1, 4, 2, 3]
-    assert bracket_seed_order(8) == [1, 8, 4, 5, 2, 7, 3, 6]
+    assert bracket_seed_order(4) == [1, 4, 3, 2]
+    assert bracket_seed_order(8) == [1, 8, 5, 4, 3, 6, 7, 2]  # jedynka na górze, dwójka na samym dole
     order16 = bracket_seed_order(16)
     assert sorted(order16) == list(range(1, 17))
     assert all(order16[i] + order16[i + 1] == 17 for i in range(0, 16, 2))
+    assert bracket_seed_order(32) == [
+        1, 32, 17, 16, 9, 24, 25, 8, 5, 28, 21, 12, 13, 20, 29, 4,
+        3, 30, 19, 14, 11, 22, 27, 6, 7, 26, 23, 10, 15, 18, 31, 2,
+    ]  # kolejność podana przez użytkownika
+
+
+@pytest.mark.parametrize("size", [2, 4, 8, 16, 32, 64])
+def test_seed_one_is_first_and_seed_two_is_last(size):
+    order = bracket_seed_order(size)
+    assert order[0] == 1
+    assert order[-2] == 2 or size == 2 or order[-1] == 2  # dwójka w ostatniej parze
+    assert 2 in order[-2:]
+
+
+@pytest.mark.parametrize("size", [4, 8, 16, 32, 64])
+def test_when_favourites_win_top_seeds_meet_as_late_as_possible(size):
+    players = bracket_seed_order(size)
+    rounds = []
+    while len(players) > 1:
+        rounds.append(players)
+        players = [min(players[i], players[i + 1]) for i in range(0, len(players), 2)]
+    assert set(rounds[-1]) == {1, 2}  # finał: 1 z 2
+    if size >= 8:
+        assert set(rounds[-2]) == {1, 2, 3, 4}  # półfinaliści: cztery najwyżej rozstawieni
 
 
 def test_next_slot():
@@ -44,7 +68,7 @@ def test_three_players_one_bye():
     specs = {(s.round, s.position): s for s in build_knockout([101, 102, 103])}
     assert len(specs) == 3
     assert specs[(1, 0)].is_bye and specs[(1, 0)].player1_id == 101 and specs[(1, 0)].player2_id is None
-    assert (specs[(1, 1)].player1_id, specs[(1, 1)].player2_id) == (102, 103)
+    assert (specs[(1, 1)].player1_id, specs[(1, 1)].player2_id) == (103, 102)
     assert specs[(2, 0)].player1_id == 101 and specs[(2, 0)].player2_id is None
 
 
@@ -53,9 +77,9 @@ def test_five_players_byes_and_early_meeting():
     assert len(specs) == 8  # drabinka na 8 miejsc (7 meczów) i mecz o 3. miejsce
     assert (specs[(3, 1)].player1_id, specs[(3, 1)].player2_id) == (None, None)  # obsadzą go przegrani półfinałów
     assert sum(s.is_bye for s in specs.values()) == 3
-    assert (specs[(1, 1)].player1_id, specs[(1, 1)].player2_id) == (4, 5)
+    assert (specs[(1, 1)].player1_id, specs[(1, 1)].player2_id) == (5, 4)
     # rozstawieni 2 i 3 mieli wolny los, więc spotykają się od razu w drugiej rundzie
-    assert (specs[(2, 1)].player1_id, specs[(2, 1)].player2_id) == (2, 3)
+    assert (specs[(2, 1)].player1_id, specs[(2, 1)].player2_id) == (3, 2)
     assert specs[(2, 0)].player1_id == 1 and specs[(2, 0)].player2_id is None
 
 

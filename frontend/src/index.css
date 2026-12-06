@@ -684,3 +684,43 @@ a.pick-row {
     min-width: 210px;
   }
 }
+
+/* numer rozstawienia w nawiasie, na biało, tuż za nazwiskiem */
+.seed-tag {
+  margin-left: 0.35rem;
+  color: #fff;
+  font-size: 0.85em;
+  font-weight: 500;
+}
+
+/* imię + klub nad nazwiskiem z numerem rozstawienia */
+.player-name {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.15;
+}
+.player-first {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.7rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-first .club-tag {
+  display: inline;
+  margin-left: 0.35rem;
+}
+.player-last {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.player-last-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.player-last .seed-tag {
+  flex-shrink: 0;
+}

@@ -12,10 +12,11 @@ interface Props {
   stages: Stage[]
   names: Map<number, string>
   clubs: Map<number, string | null>
+  seeds: Map<number, number | null>
 }
 
 // Widok turnieju po starcie: dla każdego etapu drabinka (pucharowy) albo grupy z tabelami (grupowy).
-export function StageResults({ tournamentId, stages, names, clubs }: Props) {
+export function StageResults({ tournamentId, stages, names, clubs, seeds }: Props) {
   const matches = useMatches(tournamentId, true)
   const groups = useGroups(tournamentId, true)
   const standings = useStandings(tournamentId, true)
@@ -54,7 +55,7 @@ export function StageResults({ tournamentId, stages, names, clubs }: Props) {
               stageMatches.length === 0 ? (
                 <Text c="dimmed">Mecze pojawią się po zakończeniu poprzedniego etapu.</Text>
               ) : (
-                <BracketView matches={stageMatches} names={names} clubs={clubs} onSelectMatch={select} />
+                <BracketView matches={stageMatches} names={names} clubs={clubs} seeds={seeds} onSelectMatch={select} />
               )
             ) : stage.type === 'round_robin' ? (
               <GroupsView
@@ -63,6 +64,7 @@ export function StageResults({ tournamentId, stages, names, clubs }: Props) {
                 matches={stageMatches}
                 names={names}
                 clubs={clubs}
+                seeds={seeds}
                 onSelectMatch={select}
               />
             ) : (

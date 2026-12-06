@@ -1,6 +1,7 @@
 import { Paper, SimpleGrid, Stack, Table, Text } from '@mantine/core'
 import type { Group, GroupStanding, Match } from '../types/api.ts'
 import { MatchCard } from './MatchCard.tsx'
+import { PlayerName } from './PlayerName.tsx'
 
 interface Props {
   groups: Group[] // grupy jednego etapu
@@ -8,13 +9,14 @@ interface Props {
   matches: Match[] // mecze jednego etapu
   names: Map<number, string>
   clubs?: Map<number, string | null>
+  seeds?: Map<number, number | null>
   onSelectMatch?: (match: Match) => void
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
 
 // Dla każdej grupy: tabela (punkty, sety, małe punkty) i lista jej meczów.
-export function GroupsView({ groups, standings, matches, names, clubs, onSelectMatch }: Props) {
+export function GroupsView({ groups, standings, matches, names, clubs, seeds, onSelectMatch }: Props) {
   if (groups.length === 0) return <Text c="dimmed">Brak grup.</Text>
 
   return (
@@ -48,8 +50,12 @@ export function GroupsView({ groups, standings, matches, names, clubs, onSelectM
                     <Table.Tr key={row.player_id}>
                       <Table.Td c="dimmed">{row.place}</Table.Td>
                       <Table.Td fw={500}>
-                        {names.get(row.player_id) ?? `Zawodnik ${row.player_id}`}
-                        {clubs?.get(row.player_id) && <span className="club-tag">{clubs.get(row.player_id)}</span>}
+                        <PlayerName
+                          name={names.get(row.player_id) ?? `Zawodnik ${row.player_id}`}
+                          club={clubs?.get(row.player_id)}
+                          seed={seeds?.get(row.player_id)}
+                          color="#d6d6d6"
+                        />
                       </Table.Td>
                       <Table.Td ta="right">{row.played}</Table.Td>
                       <Table.Td ta="right" fw={700} c="var(--accent)">
@@ -70,7 +76,7 @@ export function GroupsView({ groups, standings, matches, names, clubs, onSelectM
             </Text>
             <Stack gap="xs">
               {groupMatches.map((m) => (
-                <MatchCard key={m.id} match={m} names={names} clubs={clubs} onSelect={onSelectMatch} />
+                <MatchCard key={m.id} match={m} names={names} clubs={clubs} seeds={seeds} onSelect={onSelectMatch} />
               ))}
             </Stack>
           </Paper>
