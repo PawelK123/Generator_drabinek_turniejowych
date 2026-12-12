@@ -22,8 +22,12 @@ from app.prediction.features import (
 )
 from app.prediction.odds import clip_probability
 
-# Poniżej tylu zakończonych meczów nie uczymy modelu (zbyt mało danych, "zimny start").
-MIN_TRAINING_MATCHES = 15
+# Poniżej tylu zakończonych meczów w całej historii nie uczymy modelu (zbyt mało danych, "zimny start").
+MIN_TRAINING_MATCHES = 10
+
+# Kursy na mecz podajemy dopiero wtedy, gdy KAŻDY z dwóch zawodników ma w historii co najmniej
+# tyle rozegranych meczów (bez walkowerów i wolnych losów). Inaczej o jego sile zdecydowałoby samo Elo.
+MIN_PLAYER_MATCHES = 10
 
 # Nachylenie "z teorii Elo": o ile rośnie udział setów zawodnika 1 na każde 400 punktów
 # przewagi w rankingu. Wzór Elo daje ok. 0,58 szansy na mecz na każde 400 punktów w okolicy
@@ -33,12 +37,14 @@ ELO_PRIOR_SLOPE = 0.35
 
 __all__ = [
     "ELO_PRIOR_SLOPE",
+    "MIN_PLAYER_MATCHES",
     "MIN_TRAINING_MATCHES",
     "PRODUCTION_CONFIG",
     "ModelConfig",
     "NotEnoughDataError",
     "TrainedModel",
     "coefficients",
+    "matches_played",
     "match_win_probability",
     "predict_win_probability",
     "train",
@@ -89,6 +95,11 @@ class TrainedModel:
     forms: dict[int, PlayerForm]  # aktualna forma zawodników po całej historii
     training_matches: int
     config: ModelConfig = field(default_factory=ModelConfig)
+
+
+def matches_played(history: list[HistoricalMatch], player_id: int) -> int:
+    """Ile meczów z historii rozegrał zawodnik (jako zawodnik 1 albo 2)."""
+    return sum(player_id in (m.player1_id, m.player2_id) for m in history)
 
 
 def _pick(features: list[float], names: tuple[str, ...]) -> list[float]:

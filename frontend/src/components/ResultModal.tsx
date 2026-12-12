@@ -110,7 +110,8 @@ function ResultForm({ tournamentId, match, setsToWin, names, onClose }: Omit<Pro
             </Group>
           ) : (
             <Text size="sm" c="dimmed">
-              Za mało danych: model potrzebuje {odds.matches_required} rozegranych meczów, jest {odds.matches_used}.
+              Za mało danych: każdy zawodnik musi mieć {odds.matches_required} rozegranych meczów ({player1}: {odds.p1_matches_used},{' '}
+              {player2}: {odds.p2_matches_used}).
             </Text>
           )}
         </Paper>

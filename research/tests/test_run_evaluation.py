@@ -1,5 +1,5 @@
 """Testy jednostkowe symulacji historii używanej przez skrypt porównania modeli."""
-from scripts.evaluate_model import simulate_history
+from experiments.run_evaluation import simulate_history
 
 
 def test_simulated_history_has_requested_length_and_valid_matches():

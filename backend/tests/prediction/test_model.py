@@ -40,15 +40,15 @@ def _history(repeats=3):
 
 
 def test_threshold_is_fifteen_matches():
-    assert MIN_TRAINING_MATCHES == 15
+    assert MIN_TRAINING_MATCHES == 10
 
 
 def test_too_few_matches_rejected():
     history = _history()[: MIN_TRAINING_MATCHES - 1]
     with pytest.raises(NotEnoughDataError) as error:
         train(history)
-    assert error.value.available == 14
-    assert error.value.required == 15
+    assert error.value.available == MIN_TRAINING_MATCHES - 1
+    assert error.value.required == MIN_TRAINING_MATCHES
 
 
 def test_empty_history_rejected():

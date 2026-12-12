@@ -3,16 +3,18 @@ import random
 
 import pytest
 
-from app.prediction.evaluation import (
+from experiments.evaluation import (
     VARIANTS,
     Prediction,
     Variant,
     brier_score,
+    log_loss,
     evaluate,
     walk_forward,
 )
 from app.prediction.features import HistoricalMatch, PlayerForm
 from app.prediction.model import (
+    MIN_TRAINING_MATCHES,
     PRODUCTION_CONFIG,
     ModelConfig,
     coefficients,
@@ -38,6 +40,29 @@ def _history(count=40, seed=5):
             HistoricalMatch(a, b, winner, 3 if a_wins else 1, 1 if a_wins else 3, RATINGS[a], RATINGS[b])
         )
     return matches
+
+
+# --- log-loss ---------------------------------------------------------------------
+
+def test_log_loss_is_ln2_for_coin_flip():
+    assert log_loss([Prediction(0.5, 1.0), Prediction(0.5, 0.0)]) == pytest.approx(0.6931, abs=1e-4)
+
+
+def test_log_loss_is_near_zero_for_confident_correct_predictions():
+    assert log_loss([Prediction(0.99, 1.0), Prediction(0.01, 0.0)]) < 0.02
+
+
+def test_log_loss_punishes_confident_mistakes_harder_than_brier():
+    sure_and_wrong = [Prediction(0.95, 0.0)]
+    unsure_and_wrong = [Prediction(0.6, 0.0)]
+    assert log_loss(sure_and_wrong) > log_loss(unsure_and_wrong)
+    # wartość dla pewnej pomyłki (-ln 0,05): ok. 3,0
+    assert log_loss(sure_and_wrong) == pytest.approx(2.9957, abs=1e-3)
+
+
+def test_log_loss_without_predictions_rejected():
+    with pytest.raises(ValueError):
+        log_loss([])
 
 
 # --- błąd Briera -------------------------------------------------------------------
@@ -142,7 +167,7 @@ def test_smoothing_fades_with_more_matches():
 def test_walk_forward_predicts_every_match_after_the_start():
     history = _history(count=40)
     predictions = walk_forward(history, VARIANTS[1])
-    assert len(predictions) == 40 - 15
+    assert len(predictions) == 40 - MIN_TRAINING_MATCHES
 
 
 def test_walk_forward_does_not_peek_into_the_future():
@@ -177,7 +202,7 @@ def test_walk_forward_prediction_does_not_depend_on_the_predicted_result():
 def test_elo_variant_uses_the_plain_formula():
     history = _history(count=20)
     predictions = walk_forward(history, VARIANTS[0])
-    match = history[15]
+    match = history[MIN_TRAINING_MATCHES]
     assert predictions[0].probability == pytest.approx(
         expected_score(match.rating1_before, match.rating2_before)
     )
@@ -185,7 +210,7 @@ def test_elo_variant_uses_the_plain_formula():
 
 def test_walk_forward_rejects_too_short_history():
     with pytest.raises(ValueError):
-        walk_forward(_history(count=15), VARIANTS[1])
+        walk_forward(_history(count=MIN_TRAINING_MATCHES), VARIANTS[1])
 
 
 def test_evaluate_returns_a_sensible_result_for_every_variant():
@@ -194,8 +219,9 @@ def test_evaluate_returns_a_sensible_result_for_every_variant():
     results = evaluate(history)
 
     assert [r.name for r in results] == [v.name for v in VARIANTS]
-    assert all(r.predictions == 25 for r in results)
+    assert all(r.predictions == 40 - MIN_TRAINING_MATCHES for r in results)
     assert all(0.0 < r.brier < 0.5 for r in results)
+    assert all(0.0 < r.log_loss < 1.0 for r in results)
 
 
 def test_custom_variant_list_is_supported():

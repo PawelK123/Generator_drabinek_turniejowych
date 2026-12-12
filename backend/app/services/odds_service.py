@@ -6,9 +6,10 @@ from app.models import Match, RatingHistory, Stage, Tournament
 from app.models.enums import MatchStatus, ResultType
 from app.prediction.features import HistoricalMatch
 from app.prediction.model import (
-    MIN_TRAINING_MATCHES,
+    MIN_PLAYER_MATCHES,
     PRODUCTION_CONFIG,
     NotEnoughDataError,
+    matches_played,
     predict_win_probability,
     train,
 )
@@ -73,17 +74,28 @@ def load_history(db: Session, user_id: int) -> list[HistoricalMatch]:
 def calculate_match_odds(db: Session, user_id: int, match: Match, sets_to_win: int) -> OddsRead:
     """Szanse i kursy dla meczu (zawodnicy i format pochodzą z turnieju) albo informacja o braku danych."""
     history = load_history(db, user_id)
-    try:
-        model = train(history, PRODUCTION_CONFIG)
-    except NotEnoughDataError as error:
+    played1 = matches_played(history, match.player1_id)
+    played2 = matches_played(history, match.player2_id)
+
+    def unavailable() -> OddsRead:
         return OddsRead(
             match_id=match.id,
             sets_to_win=sets_to_win,
             available=False,
-            matches_used=error.available,
-            matches_required=MIN_TRAINING_MATCHES,
+            matches_used=min(played1, played2),
+            matches_required=MIN_PLAYER_MATCHES,
+            p1_matches_used=played1,
+            p2_matches_used=played2,
             margin=MARGIN,
         )
+
+    # kursy tylko, gdy obaj zawodnicy mają dość rozegranych meczów
+    if min(played1, played2) < MIN_PLAYER_MATCHES:
+        return unavailable()
+    try:
+        model = train(history, PRODUCTION_CONFIG)
+    except NotEnoughDataError:
+        return unavailable()
 
     ratings = current_ratings(db, [match.player1_id, match.player2_id])
     p1 = predict_win_probability(
@@ -99,8 +111,10 @@ def calculate_match_odds(db: Session, user_id: int, match: Match, sets_to_win: i
         match_id=match.id,
         sets_to_win=sets_to_win,
         available=True,
-        matches_used=model.training_matches,
-        matches_required=MIN_TRAINING_MATCHES,
+        matches_used=min(played1, played2),
+        matches_required=MIN_PLAYER_MATCHES,
+        p1_matches_used=played1,
+        p2_matches_used=played2,
         margin=MARGIN,
         p1_win_probability=round(p1, 4),
         p2_win_probability=round(1.0 - p1, 4),

@@ -137,6 +137,8 @@ export interface Odds {
   available: boolean
   matches_used: number
   matches_required: number
+  p1_matches_used: number
+  p2_matches_used: number
   margin: number
   p1_win_probability: number | null
   p2_win_probability: number | null

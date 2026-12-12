@@ -2,10 +2,13 @@
 
 Metoda "krok po kroku w czasie" (walk-forward): każdy mecz od MIN_TRAINING_MATCHES wzwyż
 przewidujemy modelem nauczonym wyłącznie na meczach wcześniejszych, czyli dokładnie tak, jak
-działałby w aplikacji. Jakość mierzymy błędem Briera: średnim kwadratem różnicy między
-przewidzianą szansą zawodnika 1 a faktycznym wynikiem (1 = wygrał, 0 = przegrał).
-Im mniejszy błąd, tym lepsze przewidywania. Dla szans "50/50" w każdym meczu wynosi 0,25.
+działałby w aplikacji. Jakość mierzymy dwiema miarami (im mniej, tym lepiej):
+  * błąd Briera: średni kwadrat różnicy między szansą zawodnika 1 a wynikiem (1 = wygrał, 0 = przegrał);
+    dla szans "50/50" w każdym meczu wynosi 0,25,
+  * log-loss: średnia z -ln(p), gdzie p to szansa przypisana temu, co się naprawdę stało;
+    mocniej karze pewne pomyłki, a dla "50/50" wynosi ln 2 = 0,693.
 """
+import math
 from dataclasses import dataclass
 
 from app.prediction.features import HistoricalMatch
@@ -24,6 +27,7 @@ __all__ = [
     "Variant",
     "VariantResult",
     "brier_score",
+    "log_loss",
     "evaluate",
     "walk_forward",
 ]
@@ -48,6 +52,7 @@ class Prediction:
 class VariantResult:
     name: str
     brier: float
+    log_loss: float
     predictions: int
 
 
@@ -91,6 +96,18 @@ def brier_score(predictions: list[Prediction]) -> float:
     return sum((p.probability - p.outcome) ** 2 for p in predictions) / len(predictions)
 
 
+def log_loss(predictions: list[Prediction]) -> float:
+    """Średnia z -ln(p), gdzie p to szansa przypisana faktycznemu wynikowi (0 = idealnie, 0,693 = rzut monetą)."""
+    if not predictions:
+        raise ValueError("Brak przewidywań do oceny")
+    eps = 1e-15  # zabezpieczenie przed ln(0)
+    total = 0.0
+    for p in predictions:
+        chance = p.probability if p.outcome == 1.0 else 1.0 - p.probability
+        total -= math.log(min(max(chance, eps), 1.0))
+    return total / len(predictions)
+
+
 def walk_forward(
     history: list[HistoricalMatch], variant: Variant, start: int = MIN_TRAINING_MATCHES
 ) -> list[Prediction]:
@@ -125,9 +142,11 @@ def evaluate(
     variants: tuple[Variant, ...] = VARIANTS,
     start: int = MIN_TRAINING_MATCHES,
 ) -> list[VariantResult]:
-    """Błąd Briera każdego wariantu na tej samej historii."""
+    """Błąd Briera i log-loss każdego wariantu na tej samej historii."""
     results = []
     for variant in variants:
         predictions = walk_forward(history, variant, start)
-        results.append(VariantResult(variant.name, brier_score(predictions), len(predictions)))
+        results.append(
+            VariantResult(variant.name, brier_score(predictions), log_loss(predictions), len(predictions))
+        )
     return results

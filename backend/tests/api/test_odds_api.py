@@ -4,16 +4,20 @@ import pytest
 GROUP_STAGE = [{"type": "round_robin", "sets_to_win": 3, "groups": 1}]
 
 
-def _play_group_where_lower_id_wins(api, player_ids):
-    """Turniej grupowy każdy z każdym; zawsze wygrywa zawodnik o niższym id (czyli "silniejszy")."""
-    tournament_id = api.tournament(player_ids, stages=GROUP_STAGE, name="Historia")
-    api.start(tournament_id)
-    for match in api.matches(tournament_id):
-        if match["player1_id"] < match["player2_id"]:
-            body = api.sets((11, 5), (11, 5), (11, 5))
-        else:
-            body = api.sets((5, 11), (5, 11), (5, 11))
-        api.result(match["id"], body)
+def _play_group_where_lower_id_wins(api, player_ids, rounds=3):
+    """Turnieje grupowe każdy z każdym (domyślnie 3 razy, więc 6 zawodników ma po 15 meczów).
+
+    Zawsze wygrywa zawodnik o niższym id (czyli "silniejszy").
+    """
+    for number in range(rounds):
+        tournament_id = api.tournament(player_ids, stages=GROUP_STAGE, name=f"Historia {number + 1}")
+        api.start(tournament_id)
+        for match in api.matches(tournament_id):
+            if match["player1_id"] < match["player2_id"]:
+                body = api.sets((11, 5), (11, 5), (11, 5))
+            else:
+                body = api.sets((5, 11), (5, 11), (5, 11))
+            api.result(match["id"], body)
 
 
 def _upcoming(api, tournament_id):
@@ -39,12 +43,12 @@ def test_odds_unavailable_without_enough_matches(api):
     assert odds["available"] is False
     assert odds["match_id"] == match["id"]
     assert odds["sets_to_win"] == 3
-    assert odds["matches_used"] == 0 and odds["matches_required"] == 15
+    assert odds["matches_used"] == 0 and odds["matches_required"] == 10
     assert odds["p1_win_probability"] is None and odds["odds_p1"] is None
 
 
-def test_odds_available_after_fifteen_matches(api):
-    players = api.players(6)  # 6 zawodników każdy z każdym = dokładnie 15 meczów
+def test_odds_available_when_both_players_have_enough_matches(api):
+    players = api.players(6)  # 3 razy każdy z każdym: każdy z 6 zawodników ma 15 meczów (próg to 10)
     _play_group_where_lower_id_wins(api, players)
     tournament_id = api.tournament(players[:4], name="Puchar")
     api.start(tournament_id)
@@ -54,12 +58,30 @@ def test_odds_available_after_fifteen_matches(api):
 
     assert odds["available"] is True
     assert odds["matches_used"] == 15
+    assert odds["p1_matches_used"] == 15 and odds["p2_matches_used"] == 15
     assert odds["margin"] == pytest.approx(0.05)
     assert odds["p1_win_probability"] + odds["p2_win_probability"] == pytest.approx(1.0, abs=1e-3)
     first_is_favourite = match["player1_id"] < match["player2_id"]  # niższe id = silniejszy
     favourite_odds = odds["odds_p1"] if first_is_favourite else odds["odds_p2"]
     underdog_odds = odds["odds_p2"] if first_is_favourite else odds["odds_p1"]
     assert 1.0 < favourite_odds < underdog_odds
+
+
+def test_odds_need_enough_matches_of_each_player_not_of_the_whole_history(api):
+    players = api.players(6)
+    _play_group_where_lower_id_wins(api, players)  # 45 meczów w historii, ale nowy zawodnik nie ma żadnego
+    newcomer = api.players(1)[0]
+    tournament_id = api.tournament([players[0], newcomer], name="Debiut")
+    api.start(tournament_id)
+    match = _upcoming(api, tournament_id)
+
+    odds = _odds(api, match["id"])
+
+    assert odds["available"] is False
+    assert odds["matches_used"] == 0 and odds["matches_required"] == 10
+    counts = {match["player1_id"]: odds["p1_matches_used"], match["player2_id"]: odds["p2_matches_used"]}
+    assert counts[players[0]] == 15 and counts[newcomer] == 0
+    assert odds["p1_win_probability"] is None
 
 
 def test_match_format_is_read_from_the_tournament_settings(api):

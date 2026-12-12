@@ -1,12 +1,13 @@
-"""Porównanie wariantów modelu kursów (skrypt dla dewelopera, nie część aplikacji).
+"""Porównanie wariantów modelu kursów (eksperyment, nie część aplikacji).
 
-Dwa tryby (uruchamiaj z folderu backend, z aktywnym venv):
+Dwa tryby (uruchamiaj z folderu research, z aktywnym venv):
 
-    python -m scripts.evaluate_model              # na meczach z Twojej bazy (wymaga bazy w Dockerze)
-    python -m scripts.evaluate_model --simulate 10  # na 10 symulowanych historiach (bez bazy)
+    python -m experiments.run_evaluation              # na meczach z Twojej bazy (wymaga bazy w Dockerze)
+    python -m experiments.run_evaluation --simulate 10  # na 10 symulowanych historiach (bez bazy)
 
-Metoda: każdy mecz po 15. jest przewidywany modelem nauczonym tylko na meczach wcześniejszych,
-a jakość mierzymy błędem Briera (im mniej, tym lepiej; 0,25 to rzut monetą).
+Metoda: każdy mecz po pierwszych MIN_TRAINING_MATCHES jest przewidywany modelem nauczonym tylko na
+meczach wcześniejszych. Jakość mierzymy błędem Briera (0,25 to rzut monetą) i log-lossem (0,693 to
+rzut monetą); w obu mniej znaczy lepiej.
 
 Uwaga o danych symulowanych: siła zawodników jest tam stała, więc "forma" i "odsetek wygranych"
 nie mają skąd wziąć dodatkowej informacji ponad Elo. Wynik pokazuje więc, jak warianty radzą sobie
@@ -16,8 +17,8 @@ import argparse
 import random
 import statistics
 
-from app.prediction.evaluation import VARIANTS, evaluate
-from app.prediction.model import PRODUCTION_CONFIG
+from experiments.evaluation import VARIANTS, evaluate
+from app.prediction.model import MIN_TRAINING_MATCHES, PRODUCTION_CONFIG
 from app.prediction.features import HistoricalMatch
 from app.tournament_engine.rating import margin_multiplier, update_ratings
 from scripts.seed_demo import simulate_match
@@ -58,16 +59,21 @@ def _load_database_history() -> list[HistoricalMatch]:
         return load_history(db, user.id) if user else []
 
 
-def _print_table(names: list[str], briers: dict[str, list[float]], note: str) -> None:
+def _print_table(names: list[str], scores: dict[str, dict[str, list[float]]], note: str) -> None:
+    """scores[miara][wariant] = lista wyników (po jednym na historię)."""
     # punkt odniesienia: wariant używany w aplikacji
     baseline = next(v.name for v in VARIANTS if v.config == PRODUCTION_CONFIG and v.to_match)
     print(f"\n{note}\n")
-    print(f"{'Wariant':56s} {'Brier':>7s}  {'vs w aplik.':>12s}")
+    print(f"{'Wariant':56s} {'Brier':>7s} {'vs aplik.':>10s} {'Log-loss':>9s} {'vs aplik.':>10s}")
     for name in names:
-        mean = statistics.mean(briers[name])
-        diffs = [b - c for b, c in zip(briers[name], briers[baseline])]
-        print(f"{name:56s} {mean:7.4f}  {statistics.mean(diffs):+12.4f}")
-    print("\nMniejszy błąd Briera = lepsze przewidywania. 'vs w aplik.' < 0 znaczy lepiej niż wariant używany w aplikacji.")
+        cells = []
+        for metric in ("brier", "log_loss"):
+            values = scores[metric]
+            mean = statistics.mean(values[name])
+            diff = statistics.mean(b - c for b, c in zip(values[name], values[baseline]))
+            cells.append(f"{mean:9.4f} {diff:+10.4f}")
+        print(f"{name:56s} {cells[0]} {cells[1]}")
+    print("\nMniej = lepiej. 'vs aplik.' < 0 znaczy lepiej niż wariant używany w aplikacji.")
 
 
 def main() -> None:
@@ -77,25 +83,31 @@ def main() -> None:
     args = parser.parse_args()
 
     names = [v.name for v in VARIANTS]
-    briers: dict[str, list[float]] = {name: [] for name in names}
+    scores = {metric: {name: [] for name in names} for metric in ("brier", "log_loss")}
+
+    def collect(history: list[HistoricalMatch]) -> None:
+        for result in evaluate(history):
+            scores["brier"][result.name].append(result.brier)
+            scores["log_loss"][result.name].append(result.log_loss)
 
     if args.simulate:
         for seed in range(args.simulate):
-            for result in evaluate(simulate_history(seed, matches=args.matches)):
-                briers[result.name].append(result.brier)
-        note = f"Dane symulowane: {args.simulate} historii po {args.matches} meczów (przewidywane od 16. meczu)."
+            collect(simulate_history(seed, matches=args.matches))
+        note = (
+            f"Dane symulowane: {args.simulate} historii po {args.matches} meczów "
+            f"(przewidywane od meczu nr {MIN_TRAINING_MATCHES + 1})."
+        )
     else:
         history = _load_database_history()
-        if len(history) <= 15:
+        if len(history) <= MIN_TRAINING_MATCHES:
             raise SystemExit(
                 f"W bazie jest {len(history)} zakończonych meczów, za mało do porównania "
-                "(potrzeba więcej niż 15). Uruchom najpierw: python -m scripts.seed_demo"
+                f"(potrzeba więcej niż {MIN_TRAINING_MATCHES}). Uruchom najpierw: python -m scripts.seed_demo"
             )
-        for result in evaluate(history):
-            briers[result.name].append(result.brier)
-        note = f"Dane z bazy: {len(history)} meczów (przewidywane od 16. meczu)."
+        collect(history)
+        note = f"Dane z bazy: {len(history)} meczów (przewidywane od meczu nr {MIN_TRAINING_MATCHES + 1})."
 
-    _print_table(names, briers, note)
+    _print_table(names, scores, note)
 
 
 if __name__ == "__main__":
