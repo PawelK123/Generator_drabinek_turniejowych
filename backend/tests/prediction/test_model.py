@@ -8,6 +8,7 @@ from app.prediction.model import (
     MIN_TRAINING_MATCHES,
     NotEnoughDataError,
     coefficients,
+    pairwise_win_probabilities,
     predict_win_probability,
     train,
 )
@@ -152,3 +153,23 @@ def test_stronger_shrinkage_pulls_elo_weight_toward_theory():
     )["elo_diff"]
     assert free > ELO_PRIOR_SLOPE
     assert ELO_PRIOR_SLOPE < shrunk < free
+
+
+def test_pairwise_probabilities_agree_with_single_predictions():
+    model = train(_history())
+
+    table = pairwise_win_probabilities(model, RATINGS, sets_to_win=3)
+
+    assert len(table) == 12  # 4 zawodników = 6 par w obie strony
+    for (a, b), p in table.items():
+        assert p == pytest.approx(
+            predict_win_probability(model, a, b, RATINGS[a], RATINGS[b], sets_to_win=3)
+            if a < b
+            else 1.0 - predict_win_probability(model, b, a, RATINGS[b], RATINGS[a], sets_to_win=3)
+        )
+        assert p + table[(b, a)] == pytest.approx(1.0)
+    assert table[(4, 1)] > 0.5 > table[(1, 4)]  # wyższy ranking jest faworytem
+
+
+def test_pairwise_probabilities_of_a_single_player_are_empty():
+    assert pairwise_win_probabilities(train(_history()), {1: 1000.0}, sets_to_win=3) == {}

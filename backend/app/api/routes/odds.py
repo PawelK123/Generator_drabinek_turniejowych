@@ -21,8 +21,8 @@ def get_match_odds(
     """Szanse i kursy na mecz, który jeszcze się nie odbył.
 
     Zawodnicy i format meczu (do ilu wygranych setów) są odczytywane z turnieju. Model uczy się
-    na zakończonych meczach użytkownika; poniżej 15 meczów zwraca available = false razem
-    z liczbą meczów w historii.
+    na zakończonych meczach użytkownika; gdy któryś z zawodników ma mniej niż 10 rozegranych
+    meczów, zwraca available = false razem z liczbą meczów każdego z nich.
     """
     row = db.execute(
         select(Match, Stage)

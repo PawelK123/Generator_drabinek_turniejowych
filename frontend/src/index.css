@@ -666,6 +666,32 @@ a.pick-row {
   }
 }
 
+/* --- prognoza turnieju: szanse na kolejne rundy --- */
+
+.forecast-chance {
+  text-align: right !important;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.forecast-title {
+  min-width: 9rem;
+  text-align: right !important;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.forecast-bar {
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.8;
+}
+
 /* mecz o 3. miejsce na dole kolumny, z dala od finału */
 .bracket-side .bracket-matches {
   justify-content: flex-end;

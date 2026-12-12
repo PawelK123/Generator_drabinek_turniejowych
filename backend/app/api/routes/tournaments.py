@@ -6,9 +6,11 @@ from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models import Group, GroupMember, Match, Player, Stage, Tournament, TournamentEntry, User
 from app.models.enums import StageType, TournamentStatus
+from app.schemas.forecast import TournamentForecast
 from app.schemas.match import MatchRead, SeedsUpdate, StartRequest
 from app.schemas.stage import GroupRead, StageCreate
 from app.schemas.standings import FinalStandingRow, GroupStanding
+from app.services.forecast_service import ForecastError, knockout_forecast
 from app.services.final_standings_service import FinalStandingsError, final_standings
 from app.services.standings_service import group_standings
 from app.services.tournament_service import StartError, start_tournament
@@ -304,4 +306,22 @@ def get_final_standings(
     try:
         return final_standings(db, tournament)
     except FinalStandingsError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+
+@router.get("/{tournament_id}/forecast", response_model=TournamentForecast)
+def get_forecast(
+    tournament_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Szanse zawodników na wygranie kolejnych rund i całego turnieju pucharowego.
+
+    Liczone ze stanu sprzed turnieju modelem z aplikacji (dokładnie, bez losowania). Gdy któryś
+    z zawodników ma za mało rozegranych meczów, available = false i lista shortages.
+    """
+    tournament = _get_own_tournament(db, user, tournament_id)
+    try:
+        return knockout_forecast(db, user.id, tournament)
+    except ForecastError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc

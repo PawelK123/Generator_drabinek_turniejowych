@@ -18,13 +18,16 @@ from app.schemas.odds import OddsRead
 from app.services.rating_service import current_ratings
 
 
-def load_history(db: Session, user_id: int) -> list[HistoricalMatch]:
+def load_history(
+    db: Session, user_id: int, exclude_tournament_id: int | None = None
+) -> list[HistoricalMatch]:
     """Zakończone mecze użytkownika zagrane normalnie, od najstarszego do najnowszego.
 
     Do każdego meczu dołączamy rankingi Elo zawodników sprzed tego meczu. Kolejność ustala
     zapis rankingu (rating_history.id), czyli moment wpisania wyniku, a nie utworzenia meczu.
+    Gdy podano exclude_tournament_id, mecze tego turnieju są pomijane (stan "sprzed turnieju").
     """
-    matches = db.scalars(
+    query = (
         select(Match)
         .options(selectinload(Match.sets))
         .join(Stage, Match.stage_id == Stage.id)
@@ -34,7 +37,10 @@ def load_history(db: Session, user_id: int) -> list[HistoricalMatch]:
             Match.status == MatchStatus.FINISHED,
             Match.result_type == ResultType.NORMAL,
         )
-    ).all()
+    )
+    if exclude_tournament_id is not None:
+        query = query.where(Tournament.id != exclude_tournament_id)
+    matches = db.scalars(query).all()
     if not matches:
         return []
 

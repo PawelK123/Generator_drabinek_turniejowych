@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { enterResult, fetchFinalStandings, fetchGroups, fetchOdds, fetchMatches, fetchStandings } from '../api/tournaments.ts'
+import { enterResult, fetchFinalStandings, fetchForecast, fetchGroups, fetchOdds, fetchMatches, fetchStandings } from '../api/tournaments.ts'
 import type { ResultInput } from '../types/api.ts'
 
 // Mecze, grupy i tabele istnieją dopiero po starcie turnieju, dlatego pobieramy je tylko wtedy.
@@ -58,5 +58,16 @@ export function useFinalStandings(tournamentId: number, enabled: boolean) {
     queryKey: ['tournament', tournamentId, 'final-standings'],
     queryFn: () => fetchFinalStandings(tournamentId),
     enabled: enabled && Number.isInteger(tournamentId),
+  })
+}
+
+// Prognoza liczona ze stanu sprzed turnieju, więc po wpisaniu wyniku się nie zmienia (nie trzeba jej odświeżać).
+export function useForecast(tournamentId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['forecast', tournamentId],
+    queryFn: () => fetchForecast(tournamentId),
+    enabled: enabled && Number.isInteger(tournamentId),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
   })
 }

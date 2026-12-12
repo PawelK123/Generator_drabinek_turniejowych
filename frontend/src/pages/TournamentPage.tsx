@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Modal, SimpleGrid, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Badge, Button, Group, Modal, SimpleGrid, Skeleton, Stack, Tabs, Text, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client.ts'
 import { AvailablePlayers } from '../components/AvailablePlayers.tsx'
 import { FinalStandings } from '../components/FinalStandings.tsx'
+import { ForecastView } from '../components/ForecastView.tsx'
 import { StageResults } from '../components/StageResults.tsx'
 import { StartControls } from '../components/StartControls.tsx'
 import { StartList } from '../components/StartList.tsx'
@@ -118,6 +119,10 @@ export function TournamentPage() {
     />
   )
 
+  const stageResults = (
+    <StageResults tournamentId={tournamentId} stages={tournament.stages} names={names} clubs={clubs} seeds={seeds} />
+  )
+
   return (
     <Stack gap="lg">
       {back}
@@ -182,7 +187,21 @@ export function TournamentPage() {
           {tournament.status === 'finished' && (
             <FinalStandings tournamentId={tournamentId} names={names} clubs={clubs} />
           )}
-          <StageResults tournamentId={tournamentId} stages={tournament.stages} names={names} clubs={clubs} seeds={seeds} />
+          {/* prognoza jest na razie tylko dla systemu pucharowego (pierwszy etap = drabinka) */}
+          {tournament.stages[0]?.type === 'knockout' ? (
+            <Tabs defaultValue="bracket" variant="pills" keepMounted={false}>
+              <Tabs.List mb="md">
+                <Tabs.Tab value="bracket">Drabinka</Tabs.Tab>
+                <Tabs.Tab value="forecast">Prognoza turnieju</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="bracket">{stageResults}</Tabs.Panel>
+              <Tabs.Panel value="forecast">
+                <ForecastView tournamentId={tournamentId} names={names} clubs={clubs} />
+              </Tabs.Panel>
+            </Tabs>
+          ) : (
+            stageResults
+          )}
           {/* po zakończeniu turnieju lista startowa nie jest potrzebna: są wyniki, drabinka i klasyfikacja */}
           {tournament.status !== 'finished' && <div className="pick-column">{renderList(full.open)}</div>}
         </>

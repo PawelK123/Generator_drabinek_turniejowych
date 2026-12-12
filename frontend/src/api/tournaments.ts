@@ -1,5 +1,6 @@
 import type {
   FinalStandingRow,
+  Forecast,
   Group,
   GroupStanding,
   Match,
@@ -82,4 +83,9 @@ export function fetchOdds(matchId: number): Promise<Odds> {
 // Klasyfikacja końcowa zakończonego turnieju (miejsca dzielone oznaczone jako ex aequo).
 export function fetchFinalStandings(tournamentId: number): Promise<FinalStandingRow[]> {
   return apiFetch<FinalStandingRow[]>(`/tournaments/${tournamentId}/final-standings`)
+}
+
+// Prognoza turnieju pucharowego: szanse zawodników na kolejne rundy i na wygranie turnieju.
+export function fetchForecast(tournamentId: number): Promise<Forecast> {
+  return apiFetch<Forecast>(`/tournaments/${tournamentId}/forecast`)
 }

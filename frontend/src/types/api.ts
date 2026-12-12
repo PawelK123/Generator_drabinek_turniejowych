@@ -155,3 +155,27 @@ export interface FinalStandingRow {
   elo_after: number | null // Elo po ostatnim meczu turnieju
   elo_change: number | null // zmiana Elo w tym turnieju
 }
+
+// Szanse zawodnika na kolejne rundy turnieju pucharowego; element r to szansa na wygranie meczu rundy r + 1.
+export interface ForecastPlayer {
+  player_id: number
+  round_win_probabilities: number[]
+  title_probability: number
+}
+
+// Zawodnik z za małą liczbą rozegranych meczów, żeby liczyć prognozę.
+export interface ForecastShortage {
+  player_id: number
+  matches_used: number
+}
+
+// Prognoza turnieju pucharowego ze stanu sprzed turnieju (available = false: za mało danych).
+export interface Forecast {
+  tournament_id: number
+  available: boolean
+  matches_required: number
+  rounds: number
+  sets_to_win: number | null
+  players: ForecastPlayer[]
+  shortages: ForecastShortage[]
+}

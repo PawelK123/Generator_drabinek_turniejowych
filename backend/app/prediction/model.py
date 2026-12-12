@@ -48,6 +48,7 @@ __all__ = [
     "fit_regression",
     "matches_played",
     "match_win_probability",
+    "pairwise_win_probabilities",
     "predict_win_probability",
     "train",
 ]
@@ -180,6 +181,36 @@ def predict_win_probability(
     if sets_to_win is not None:
         probability = clip_probability(match_win_probability(probability, sets_to_win))
     return probability
+
+
+def pairwise_win_probabilities(
+    model: TrainedModel,
+    ratings: dict[int, float],
+    sets_to_win: int,
+) -> dict[tuple[int, int], float]:
+    """Szansa każdego zawodnika na wygraną z każdym innym (jedno wywołanie modelu dla wszystkich par).
+
+    Klucz (a, b) to szansa zawodnika a na wygranie meczu z b. Dla pary bierzemy wynik policzony
+    dla (mniejsze id, większe id), a drugą stronę ustawiamy jako 1 - szansa, żeby szanse
+    zawsze sumowały się do 1 niezależnie od kolejności zawodników.
+    """
+    prior = model.config.smoothing
+    ids = sorted(ratings)
+    pairs = [(a, b) for index, a in enumerate(ids) for b in ids[index + 1 :]]
+    if not pairs:
+        return {}
+    rows = []
+    for a, b in pairs:
+        form_a = model.forms.get(a) or PlayerForm(prior=prior)
+        form_b = model.forms.get(b) or PlayerForm(prior=prior)
+        rows.append(_pick(feature_vector(ratings[a], ratings[b], form_a, form_b), model.config.features))
+    shares = model.regression.predict(rows)
+    result: dict[tuple[int, int], float] = {}
+    for (a, b), share in zip(pairs, shares):
+        p = clip_probability(match_win_probability(clip_probability(float(share)), sets_to_win))
+        result[(a, b)] = p
+        result[(b, a)] = 1.0 - p
+    return result
 
 
 def coefficients(model: TrainedModel) -> dict[str, float]:
