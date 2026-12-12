@@ -11,3 +11,4 @@ dist/
 # research: dane historyczne (duże pliki) i pamięć podręczna
 research/data/*
 !research/data/.gitkeep
+research/ 

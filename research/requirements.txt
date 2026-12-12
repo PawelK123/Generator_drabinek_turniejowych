@@ -1,2 +1,0 @@
-# Zależności eksperymentów (nie trafiają do aplikacji). Do aplikacji idzie tylko wybrany model.
--r ../backend/requirements-dev.txt

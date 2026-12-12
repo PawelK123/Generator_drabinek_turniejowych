@@ -16,6 +16,7 @@ from app.prediction.features import (
     FEATURE_NAMES,
     HistoricalMatch,
     PlayerForm,
+    TrainingRow,
     feature_vector,
     replay_history,
     with_mirrored,
@@ -44,6 +45,7 @@ __all__ = [
     "NotEnoughDataError",
     "TrainedModel",
     "coefficients",
+    "fit_regression",
     "matches_played",
     "match_win_probability",
     "predict_win_probability",
@@ -107,17 +109,8 @@ def _pick(features: list[float], names: tuple[str, ...]) -> list[float]:
     return [features[FEATURE_NAMES.index(name)] for name in names]
 
 
-def train(history: list[HistoricalMatch], config: ModelConfig | None = None) -> TrainedModel:
-    """Uczy model na historii (od najstarszego meczu do najnowszego).
-
-    Rzuca NotEnoughDataError, jeśli meczów jest mniej niż MIN_TRAINING_MATCHES.
-    """
-    config = config or ModelConfig()
-    if len(history) < MIN_TRAINING_MATCHES:
-        raise NotEnoughDataError(len(history))
-
-    rows, forms = replay_history(history, smoothing=config.smoothing)
-    rows = with_mirrored(rows)
+def fit_regression(rows: list[TrainingRow], config: ModelConfig) -> LinearRegression | Ridge:
+    """Uczy regresję na gotowych wierszach (cechy z replay_history, najlepiej razem z odbiciami)."""
     x = [_pick(row.features, config.features) for row in rows]
     y = [row.target for row in rows]
     if config.shrinkage > 0:
@@ -131,6 +124,20 @@ def train(history: list[HistoricalMatch], config: ModelConfig | None = None) -> 
     else:
         regression = LinearRegression()
         regression.fit(x, y)
+    return regression
+
+
+def train(history: list[HistoricalMatch], config: ModelConfig | None = None) -> TrainedModel:
+    """Uczy model na historii (od najstarszego meczu do najnowszego).
+
+    Rzuca NotEnoughDataError, jeśli meczów jest mniej niż MIN_TRAINING_MATCHES.
+    """
+    config = config or ModelConfig()
+    if len(history) < MIN_TRAINING_MATCHES:
+        raise NotEnoughDataError(len(history))
+
+    rows, forms = replay_history(history, smoothing=config.smoothing)
+    regression = fit_regression(with_mirrored(rows), config)
     return TrainedModel(
         regression=regression, forms=forms, training_matches=len(history), config=config
     )
