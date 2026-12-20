@@ -42,13 +42,13 @@ export function StageResults({ tournamentId, stages, names, clubs, seeds }: Prop
 
   return (
     <Stack gap="xl">
-      {ordered.map((stage) => {
+      {ordered.map((stage, index) => {
         const stageMatches = matches.data.filter((m) => m.stage_id === stage.id)
         return (
           <Stack key={stage.id} gap="sm">
             {ordered.length > 1 && (
               <Text fz="1.5rem" ff="var(--font-display)">
-                Etap {stage.position + 1}: {describeStage(stage)}
+                Etap {index + 1}: {describeStage(stage)}
               </Text>
             )}
             {stage.type === 'knockout' ? (

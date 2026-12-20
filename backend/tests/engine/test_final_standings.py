@@ -98,3 +98,33 @@ def test_unplayed_third_place_match_is_an_error():
     ]
     with pytest.raises(ValueError):
         knockout_ranking(matches, {})
+
+
+def test_group_losers_are_ranked_after_the_bracket_players():
+    from app.tournament_engine.final_standings import RankedPlayer, with_group_losers
+    from app.tournament_engine.standings import Standing
+
+    knockout = [RankedPlayer(1, 1, False, "Zwycięzca"), RankedPlayer(2, 2, False, "Finał")]
+    groups = [
+        ("Grupa A", [Standing(1, points=6), Standing(3, points=4), Standing(5, points=2)]),
+        ("Grupa B", [Standing(2, points=6), Standing(4, points=4), Standing(6, points=2)]),
+    ]
+
+    ranked = with_group_losers(knockout, groups, {1, 2}, {i: i for i in range(1, 7)})
+
+    assert ranked[:2] == knockout
+    losers = {r.player_id: r for r in ranked[2:]}
+    assert set(losers) == {3, 4, 5, 6}
+    assert losers[3].rank == losers[4].rank == 3 and losers[3].shared  # drudzy w grupach dzielą 3. miejsce
+    assert losers[5].rank == losers[6].rank == 5
+    assert losers[3].note.startswith("Faza grupowa")
+
+
+def test_group_losers_are_not_added_when_everybody_qualified():
+    from app.tournament_engine.final_standings import RankedPlayer, with_group_losers
+    from app.tournament_engine.standings import Standing
+
+    knockout = [RankedPlayer(1, 1, False, "Zwycięzca"), RankedPlayer(2, 2, False, "Finał")]
+    groups = [("Grupa A", [Standing(1, points=2), Standing(2, points=1)])]
+
+    assert with_group_losers(knockout, groups, {1, 2}, {1: 1, 2: 2}) == knockout

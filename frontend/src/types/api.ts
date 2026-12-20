@@ -34,6 +34,7 @@ export interface StageInput {
   type: 'knockout' | 'round_robin'
   sets_to_win: number // mecz do N wygranych setów (2-4)
   groups?: number // tylko system grupowy
+  advance?: number // tylko grupy przed pucharem: ilu zawodników awansuje z każdej grupy
 }
 
 export interface TournamentInput {

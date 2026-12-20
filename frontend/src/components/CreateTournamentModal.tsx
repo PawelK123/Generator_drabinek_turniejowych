@@ -6,19 +6,22 @@ import { ApiError } from '../api/client.ts'
 import { useCreateTournament } from '../hooks/useTournaments.ts'
 import type { StageInput } from '../types/api.ts'
 
+type System = StageInput['type'] | 'group_knockout'
+
 interface Props {
   opened: boolean
   onClose: () => void
 }
 
-// Okno tworzenia turnieju z jednym etapem: pucharowym albo grupowym (na telefonie na cały ekran).
+// Okno tworzenia turnieju: pucharowy, grupowy albo grupowo-pucharowy (na telefonie na cały ekran).
 export function CreateTournamentModal({ opened, onClose }: Props) {
   const isMobile = useMediaQuery('(max-width: 48em)')
   const createTournament = useCreateTournament()
   const [name, setName] = useState('')
-  const [system, setSystem] = useState<StageInput['type']>('knockout')
+  const [system, setSystem] = useState<System>('knockout')
   const [setsToWin, setSetsToWin] = useState('3')
   const [groups, setGroups] = useState<number | string>(1)
+  const [advance, setAdvance] = useState<number | string>(2)
   const [nameError, setNameError] = useState<string>()
 
   function close() {
@@ -26,6 +29,7 @@ export function CreateTournamentModal({ opened, onClose }: Props) {
     setSystem('knockout')
     setSetsToWin('3')
     setGroups(1)
+    setAdvance(2)
     setNameError(undefined)
     onClose()
   }
@@ -39,11 +43,23 @@ export function CreateTournamentModal({ opened, onClose }: Props) {
     }
     setNameError(undefined)
 
-    const stage: StageInput = { type: system, sets_to_win: Number(setsToWin) }
-    if (system === 'round_robin') stage.groups = Math.max(1, Number(groups) || 1)
+    const sets = Number(setsToWin)
+    const groupCount = Math.max(1, Number(groups) || 1)
+    let stages: StageInput[]
+    if (system === 'group_knockout') {
+      // grupy, a po nich drabinka z najlepszych zawodników z każdej grupy
+      stages = [
+        { type: 'round_robin', sets_to_win: sets, groups: groupCount, advance: Math.max(1, Number(advance) || 1) },
+        { type: 'knockout', sets_to_win: sets },
+      ]
+    } else if (system === 'round_robin') {
+      stages = [{ type: 'round_robin', sets_to_win: sets, groups: groupCount }]
+    } else {
+      stages = [{ type: 'knockout', sets_to_win: sets }]
+    }
 
     createTournament.mutate(
-      { name: trimmed, stages: [stage] },
+      { name: trimmed, stages },
       {
         onSuccess: () => {
           notifications.show({ title: 'Utworzono turniej', message: trimmed })
@@ -80,10 +96,11 @@ export function CreateTournamentModal({ opened, onClose }: Props) {
             <SegmentedControl
               fullWidth
               value={system}
-              onChange={(value) => setSystem(value as StageInput['type'])}
+              onChange={(value) => setSystem(value as System)}
               data={[
                 { label: 'Pucharowy', value: 'knockout' },
                 { label: 'Grupowy', value: 'round_robin' },
+                { label: 'Grupy + puchar', value: 'group_knockout' },
               ]}
             />
           </Stack>
@@ -104,7 +121,7 @@ export function CreateTournamentModal({ opened, onClose }: Props) {
             />
           </Stack>
 
-          {system === 'round_robin' && (
+          {system !== 'knockout' && (
             <NumberInput
               label="Liczba grup"
               description="Zawodnicy zostaną rozdzieleni na tyle grup, każdy gra z każdym w swojej grupie."
@@ -112,6 +129,18 @@ export function CreateTournamentModal({ opened, onClose }: Props) {
               max={16}
               value={groups}
               onChange={setGroups}
+              allowDecimal={false}
+            />
+          )}
+
+          {system === 'group_knockout' && (
+            <NumberInput
+              label="Awansuje z każdej grupy"
+              description="Najlepsi z każdej grupy zagrają w drabince. Pierwszy z pierwszej grupy trafia na drugiego z ostatniej. Wyników grup nie da się zmienić po utworzeniu drabinki."
+              min={1}
+              max={16}
+              value={advance}
+              onChange={setAdvance}
               allowDecimal={false}
             />
           )}

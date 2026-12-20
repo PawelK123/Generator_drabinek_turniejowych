@@ -1,10 +1,13 @@
 """Logika startu turnieju: rozstawienie zawodników i wygenerowanie meczów."""
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Group, GroupMember, Match, Stage, Tournament
 from app.models.enums import MatchStatus, ResultType, StageType, TournamentStatus
 from app.services.rating_service import current_ratings
+from app.services.standings_service import group_tables
 from app.tournament_engine.seeding.seeding import SeedingMode, order_players
+from app.tournament_engine.systems.group_knockout import advancing_seed_order
 from app.tournament_engine.systems.knockout import build_knockout
 from app.tournament_engine.systems.round_robin import build_round_robin, snake_groups
 
@@ -13,7 +16,7 @@ class StartError(Exception):
     """Turnieju nie da się rozpocząć (komunikat jest pokazywany użytkownikowi)."""
 
 
-def _create_knockout_matches(db: Session, stage: Stage, ordered: list[int]) -> None:
+def create_knockout_matches(db: Session, stage: Stage, ordered: list[int]) -> None:
     for spec in build_knockout(ordered):
         match = Match(
             stage_id=stage.id,
@@ -55,6 +58,62 @@ def _create_group_matches(db: Session, stage: Stage, ordered: list[int]) -> None
         )
 
 
+def _check_group_knockout(stages: list[Stage], players: int) -> None:
+    """Jedyny obsługiwany układ wieloetapowy: grupy, a po nich puchar (system grupowo-pucharowy)."""
+    group_stage, *rest = stages
+    if len(rest) != 1 or group_stage.type != StageType.ROUND_ROBIN or rest[0].type != StageType.KNOCKOUT:
+        raise StartError("Wieloetapowe turnieje są obsługiwane tylko w układzie: grupy, potem puchar")
+    config = group_stage.config or {}
+    advance = config.get("advance")
+    if not advance:
+        raise StartError("Etap grupowy przed pucharem wymaga liczby zawodników awansujących z grupy")
+    groups = config.get("groups", 1)
+    smallest_group = players // groups
+    if advance > smallest_group:
+        raise StartError(
+            f"Z każdej grupy ma awansować {advance} zawodników, a najmniejsza grupa będzie miała ich "
+            f"tylko {smallest_group}. Zmniejsz liczbę awansujących albo liczbę grup."
+        )
+    if advance * groups < 2:
+        raise StartError("Do drabinki musi awansować co najmniej 2 zawodników")
+
+
+def next_stage_has_matches(db: Session, tournament: Tournament, stage: Stage) -> bool:
+    """Czy mecze etapu po podanym już istnieją (np. drabinka po grupach)."""
+    later = [s.id for s in tournament.stages if s.position > stage.position]
+    if not later:
+        return False
+    count = db.scalar(select(func.count()).select_from(Match).where(Match.stage_id.in_(later)))
+    return bool(count)
+
+
+def advance_to_next_stage(db: Session, tournament: Tournament, finished_stage: Stage) -> None:
+    """Po rozegraniu wszystkich meczów etapu grupowego tworzy drabinkę kolejnego etapu pucharowego.
+
+    Z każdej grupy awansują najlepsi według tabeli (z tą samą kolejnością, którą widzi użytkownik),
+    a do drabinki trafiają jako rozstawieni wg miejsca w grupie (patrz advancing_seed_order).
+    """
+    if finished_stage.type != StageType.ROUND_ROBIN:
+        return
+    next_stage = next(
+        (s for s in sorted(tournament.stages, key=lambda s: s.position) if s.position > finished_stage.position),
+        None,
+    )
+    if next_stage is None or next_stage.type != StageType.KNOCKOUT:
+        return
+    if next_stage_has_matches(db, tournament, finished_stage):
+        return
+    advance = (finished_stage.config or {}).get("advance")
+    if not advance:
+        return
+    tables = [
+        [standing.player_id for standing in table]
+        for group, table in group_tables(db, tournament)
+        if group.stage_id == finished_stage.id
+    ]
+    create_knockout_matches(db, next_stage, advancing_seed_order(tables, advance))
+
+
 def start_tournament(db: Session, tournament: Tournament, mode: SeedingMode) -> None:
     """Rozstawia zawodników, generuje mecze etapu i zmienia status na 'w toku'."""
     if tournament.status != TournamentStatus.DRAFT:
@@ -66,11 +125,12 @@ def start_tournament(db: Session, tournament: Tournament, mode: SeedingMode) -> 
 
     if not tournament.stages:  # turnieje sprzed wprowadzenia obowiązkowych etapów
         raise StartError("Turniej nie ma żadnego etapu")
-    if len(tournament.stages) > 1:
-        raise StartError("Turnieje wieloetapowe (np. grupy + puchar) nie są jeszcze obsługiwane")
-    stage = tournament.stages[0]
+    stages = sorted(tournament.stages, key=lambda s: s.position)
+    stage = stages[0]
     if stage.type not in (StageType.KNOCKOUT, StageType.ROUND_ROBIN):
         raise StartError("Ten system rozgrywek nie jest jeszcze obsługiwany")
+    if len(stages) > 1:
+        _check_group_knockout(stages, len(entries))
 
     player_ids = [e.player_id for e in entries]
     try:
@@ -89,7 +149,7 @@ def start_tournament(db: Session, tournament: Tournament, mode: SeedingMode) -> 
 
     try:
         if stage.type == StageType.KNOCKOUT:
-            _create_knockout_matches(db, stage, ordered)
+            create_knockout_matches(db, stage, ordered)
         else:
             _create_group_matches(db, stage, ordered)
     except ValueError as exc:

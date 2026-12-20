@@ -115,3 +115,25 @@ def group_ranking(
         for rank, name, s in rows
     ]
     return _mark_shared(entries)
+
+
+def with_group_losers(
+    knockout: list[RankedPlayer],
+    groups: list[tuple[str, list[Standing]]],
+    qualified: set[int],
+    seed_of: dict[int, int],
+) -> list[RankedPlayer]:
+    """Dokleja do miejsc z drabinki zawodników, którzy odpadli już w grupach (system grupowo-pucharowy).
+
+    Odpadnięci są klasyfikowani za wszystkimi uczestnikami drabinki, według miejsc w grupach
+    (jak w group_ranking: to samo miejsce w różnych grupach daje miejsce dzielone).
+    """
+    remaining = [(name, [s for s in table if s.player_id not in qualified]) for name, table in groups]
+    if not any(table for _, table in remaining):
+        return knockout
+    offset = len(knockout)
+    losers = [
+        RankedPlayer(r.player_id, r.rank + offset, r.shared, f"Faza grupowa, {r.note}")
+        for r in group_ranking(remaining, seed_of)
+    ]
+    return knockout + losers

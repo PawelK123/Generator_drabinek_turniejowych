@@ -8,6 +8,7 @@ from app.models import Match, SetScore, Stage, Tournament, User
 from app.models.enums import MatchStatus, ResultType, StageType, TournamentStatus
 from app.schemas.match import MatchRead, ResultIn
 from app.services.rating_service import clear_match_rating, has_later_ratings, record_match_rating
+from app.services.tournament_service import advance_to_next_stage, next_stage_has_matches
 from app.tournament_engine.scoring import evaluate_race_to
 from app.tournament_engine.systems.knockout import THIRD_PLACE_POSITION
 
@@ -45,6 +46,12 @@ def enter_result(
         raise HTTPException(status.HTTP_409_CONFLICT, "Ten system rozgrywek nie jest jeszcze obsługiwany")
     if match.result_type == ResultType.BYE or match.player1_id is None or match.player2_id is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "W tym meczu nie ma jeszcze obu zawodników")
+
+    if stage.type == StageType.ROUND_ROBIN and next_stage_has_matches(db, tournament, stage):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Drabinka została już utworzona na podstawie tabel grup, nie można zmieniać wyników etapu grupowego",
+        )
 
     # następny mecz zwycięzcy w drabince (brak = to był finał) i mecz o 3. miejsce dla przegranego półfinału
     next_match = None
@@ -134,8 +141,11 @@ def enter_result(
         .select_from(Match)
         .where(Match.stage_id == stage.id, Match.status != MatchStatus.FINISHED)
     )
-    if unfinished == 0 and is_last_stage:
-        tournament.status = TournamentStatus.FINISHED
+    if unfinished == 0:
+        if is_last_stage:
+            tournament.status = TournamentStatus.FINISHED
+        else:
+            advance_to_next_stage(db, tournament, stage)  # np. po grupach powstaje drabinka
 
     db.commit()
     return _load_match(db, match_id, user)

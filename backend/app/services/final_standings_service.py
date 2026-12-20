@@ -12,6 +12,7 @@ from app.tournament_engine.final_standings import (
     RankedPlayer,
     group_ranking,
     knockout_ranking,
+    with_group_losers,
 )
 
 
@@ -41,6 +42,17 @@ def final_standings(db: Session, tournament: Tournament) -> list[FinalStandingRo
             ],
             seed_of,
         )
+        previous = [s for s in tournament.stages if s.position < stage.position]
+        if previous and previous[-1].type == StageType.ROUND_ROBIN:
+            # grupy, potem puchar: zawodnicy, którzy odpadli w grupie, są klasyfikowani za uczestnikami drabinki
+            group_stage = previous[-1]
+            qualified = {p for m in matches for p in (m.player1_id, m.player2_id) if p is not None}
+            tables = [
+                (group.name, table)
+                for group, table in group_tables(db, tournament)
+                if group.stage_id == group_stage.id
+            ]
+            ranked = with_group_losers(ranked, tables, qualified, seed_of)
     elif stage.type == StageType.ROUND_ROBIN:
         tables = [
             (group.name, table)

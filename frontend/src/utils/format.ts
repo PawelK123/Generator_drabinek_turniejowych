@@ -12,7 +12,8 @@ export function describeStage(stage: Stage): string {
   if (stage.type === 'knockout') return `Pucharowy, ${sets}`
   if (stage.type === 'round_robin') {
     const groups = stage.config.groups ?? 1
-    return `Grupowy, ${groups} ${groups === 1 ? 'grupa' : groups < 5 ? 'grupy' : 'grup'}, ${sets}`
+    const advance = stage.config.advance ? `, z grupy awansuje ${stage.config.advance}` : ''
+    return `Grupowy, ${groups} ${groups === 1 ? 'grupa' : groups < 5 ? 'grupy' : 'grup'}${advance}, ${sets}`
   }
   return 'Szwajcarski'
 }
